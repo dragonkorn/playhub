@@ -49,6 +49,9 @@ const assert = (ok, label) => {
   console.log(`ok - ${label}`);
 };
 
+const localOnly = await fetch(`${base}/rooms`, { method: "POST", body: JSON.stringify({ gameId: "kham-klai", name: "มีนา" }) });
+assert(!localOnly.ok && (await localOnly.json()).code === "unknown_game", "a local-only game gets no room (O9)");
+
 const host = await post("/rooms", { gameId: "battleship", name: "มีนา" });
 assert(/^[2-9A-HJ-NP-Z]{4}$/.test(host.code), "room code uses the safe alphabet");
 const guest = await post(`/rooms/${host.code.toLowerCase()}/join`, { name: "Arm" });

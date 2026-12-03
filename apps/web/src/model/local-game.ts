@@ -24,6 +24,12 @@ export function checkNames(game: Game, raw: readonly string[]): { ok: true; name
   return { ok: true, names: names as string[] };
 }
 
+/** Spec O2: the names for `count` seats, clamped to the game's range, keeping those already typed. */
+export function resizeSeats(range: { minPlayers: number; maxPlayers: number }, names: readonly string[], count: number): string[] {
+  const seats = Math.min(range.maxPlayers, Math.max(range.minPlayers, count));
+  return Array.from({ length: seats }, (_, i) => names[i] ?? "");
+}
+
 export function startLocal(game: Game, gameId: string, names: readonly string[], random: () => number, version = 0): LocalRecord {
   const players = names.map((_, i) => seatId(i));
   return { gameId, names: [...names], state: game.setup({ players, options: game.defaultOptions, random }), version };

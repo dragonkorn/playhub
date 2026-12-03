@@ -10,6 +10,8 @@ export interface GameMeta {
   orientations: readonly Orientation[];
   /** Can be played by everyone on one device (O1). */
   localPlay?: boolean;
+  /** Offers only local play, with no online rooms (O9). */
+  localOnly?: boolean;
 }
 
 /** Translatable text. The client renders it, the server never sends sentences. */
@@ -98,6 +100,8 @@ export interface GameUi<View, Move, Options> {
   holdsFinish?: boolean;
   /** The result line from the final view, as a code in the game's catalog (L9). */
   resultLine?: (view: View) => Message;
+  /** The result title from the final view, as a code in the game's catalog (L12). */
+  resultTitle?: (view: View) => Message;
 }
 
 export type RoomPhase = "lobby" | "playing" | "finished";

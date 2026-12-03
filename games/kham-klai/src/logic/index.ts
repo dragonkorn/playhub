@@ -1,0 +1,188 @@
+import type { GameDefinition, MoveResult, Outcome, PlayerId } from "@playhub/game-contract";
+import { MAX_GUESS, PAIR_COUNT, meta } from "./meta";
+import type { Move, Options, Role, Seat, State, View, Word } from "./types";
+
+export type { Guess, Move, Options, Role, Seat, Side, View, Word } from "./types";
+
+/** Bad players by player count (K2). One blank player always, and good fills the rest. */
+const BAD: Record<number, number> = { 5: 1, 6: 2, 7: 2, 8: 2, 9: 3, 10: 3 };
+
+/** The roles dealt for this many players, unshuffled (K2). */
+export function rolesFor(count: number): Role[] {
+  const bad = BAD[count] ?? Math.max(1, Math.floor((count - 1) / 3));
+  return [...Array<Role>(count - bad - 1).fill("good"), ...Array<Role>(bad).fill("bad"), "blank"];
+}
+
+function shuffle<T>(items: readonly T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j] as T, out[i] as T];
+  }
+  return out;
+}
+
+const roleOf = (state: State, player: PlayerId): Role | undefined => {
+  const card = state.held[player];
+  return card === undefined ? undefined : state.cards[card];
+};
+const alive = (state: State) => state.order.filter((p) => !state.out.includes(p));
+const wordOf = (state: State, role: Role | undefined): Word | null =>
+  role === "good" ? { pair: state.pair, word: state.goodWord } : role === "bad" ? { pair: state.pair, word: state.goodWord === 0 ? 1 : 0 } : null;
+
+/** The next seat after `from` that is still in the game, or null when none is left to deal (K5, K16). */
+function nextDealer(state: State, from: number): PlayerId | null {
+  for (let i = from + 1; i < state.order.length; i++) {
+    const player = state.order[i] as PlayerId;
+    if (!state.out.includes(player)) return player;
+  }
+  return null;
+}
+
+/** K12, K13: settles a win after a vote, a wrong guess or a removal. */
+function settle(state: State): State {
+  const left = alive(state);
+  const good = left.filter((p) => roleOf(state, p) === "good").length;
+  const bad = left.filter((p) => roleOf(state, p) === "bad").length;
+  const blankIn = left.some((p) => roleOf(state, p) === "blank");
+  const winner = bad === 0 ? "good" : good <= bad ? "bad" : null;
+  if (!winner) return { ...state, phase: "play" };
+  return { ...state, phase: "finished", current: null, winner, survived: blankIn };
+}
+
+function deal(state: State, player: PlayerId, move: Move): MoveResult<State> {
+  if (move.type === "pick") {
+    if (state.held[player] !== undefined) return { ok: false, code: "wrong_phase" };
+    if (move.card < 0 || move.card >= state.cards.length) return { ok: false, code: "off_deck" };
+    if (Object.values(state.held).includes(move.card)) return { ok: false, code: "card_taken" };
+    return { ok: true, state: { ...state, held: { ...state.held, [player]: move.card } } };
+  }
+  if (move.type === "pass") {
+    if (state.held[player] === undefined) return { ok: false, code: "wrong_phase" };
+    const next = nextDealer(state, state.order.indexOf(player));
+    return { ok: true, state: next ? { ...state, current: next } : { ...state, current: null, phase: "play" } };
+  }
+  return { ok: false, code: "wrong_phase" };
+}
+
+function vote(state: State, player: PlayerId): MoveResult<State> {
+  if (!alive(state).includes(player)) return { ok: false, code: "not_in_game" };
+  const next = { ...state, out: [...state.out, player], guess: null };
+  if (roleOf(state, player) === "blank") return { ok: true, state: { ...next, phase: "guess", current: player } };
+  return { ok: true, state: settle(next) };
+}
+
+function guess(state: State, text: string, correct: boolean): MoveResult<State> {
+  const next = { ...state, current: null, guess: { text, correct } };
+  if (correct) return { ok: true, state: { ...next, phase: "finished", winner: "blank", survived: false } };
+  return { ok: true, state: settle(next) };
+}
+
+function publicView(state: State): View {
+  const finished = state.phase === "finished";
+  const seats: Seat[] = state.order.map((id) => {
+    const out = state.out.includes(id);
+    if (!out && !finished) return { id, out };
+    const role = roleOf(state, id);
+    return role === undefined ? { id, out } : { id, out, role, word: wordOf(state, role) };
+  });
+  const showWords = finished || state.phase === "guess";
+  return {
+    phase: state.phase as "play" | "guess" | "finished",
+    seats,
+    lastOut: state.out.at(-1) ?? null,
+    guess: state.guess,
+    goodWord: showWords ? wordOf(state, "good") : null,
+    badWord: finished ? wordOf(state, "bad") : null,
+    winner: state.winner,
+    survived: state.survived,
+  };
+}
+
+export const khamKlai: GameDefinition<State, Move, View, Options> = {
+  meta,
+  defaultOptions: {},
+
+  parseOptions(raw) {
+    return typeof raw === "object" && raw !== null ? {} : null;
+  },
+
+  parseMove(raw) {
+    if (typeof raw !== "object" || raw === null) return null;
+    const move = raw as Record<string, unknown>;
+    switch (move.type) {
+      case "pick":
+        return Number.isInteger(move.card) ? { type: "pick", card: move.card as number } : null;
+      case "pass":
+        return { type: "pass" };
+      case "out":
+        return typeof move.player === "string" ? { type: "out", player: move.player } : null;
+      case "guess": {
+        if (typeof move.text !== "string" || typeof move.correct !== "boolean") return null;
+        const text = move.text.normalize("NFC").trim();
+        return text.length >= 1 && [...text].length <= MAX_GUESS ? { type: "guess", text, correct: move.correct } : null;
+      }
+      default:
+        return null;
+    }
+  },
+
+  setup({ players, random }) {
+    const pair = Math.floor(random() * PAIR_COUNT);
+    const goodWord = random() < 0.5 ? 0 : 1;
+    const cards = shuffle(rolesFor(players.length), random);
+    return { phase: "deal", order: [...players], pair, goodWord, cards, held: {}, current: players[0] ?? null, out: [], guess: null, winner: null, survived: false };
+  },
+
+  applyMove(state, player, move) {
+    if (state.phase === "deal") return player === state.current ? deal(state, player, move) : { ok: false, code: "not_your_turn" };
+    if (state.phase === "play") return move.type === "out" ? vote(state, move.player) : { ok: false, code: "wrong_phase" };
+    if (state.phase === "guess") return move.type === "guess" ? guess(state, move.text, move.correct) : { ok: false, code: "wrong_phase" };
+    return { ok: false, code: "wrong_phase" };
+  },
+
+  activePlayers(state) {
+    if (state.phase === "deal" || state.phase === "guess") return state.current ? [state.current] : [];
+    if (state.phase === "play") return alive(state);
+    return [];
+  },
+
+  eliminatedPlayers(state) {
+    return state.out;
+  },
+
+  removePlayer(state, player) {
+    if (state.phase === "finished" || state.out.includes(player) || !state.order.includes(player)) return state;
+    const out = [...state.out, player];
+    if (state.phase === "deal") {
+      const without = { ...state, out };
+      // A removed dealer's card stays face down, and nobody holds it (K16).
+      if (state.current !== player) return without;
+      const next = nextDealer(without, state.order.indexOf(player));
+      return next ? { ...without, current: next } : settle({ ...without, current: null });
+    }
+    // A removal mid-guess drops the guess, and a removed blank player gets none (K16).
+    return settle({ ...state, out, current: null });
+  },
+
+  outcome(state): Outcome {
+    if (state.phase !== "finished") return { done: false };
+    const wins = (p: PlayerId) => {
+      const role = roleOf(state, p);
+      if (state.winner === "blank") return role === "blank";
+      if (role === "blank") return state.survived;
+      return role === state.winner;
+    };
+    const winners = state.order.filter(wins);
+    const losers = state.order.filter((p) => !wins(p));
+    return { done: true, ranking: losers.length > 0 ? [winners, losers] : [winners] };
+  },
+
+  viewFor(state, viewer) {
+    if (state.phase !== "deal") return publicView(state);
+    const taken = state.cards.map((_, i) => Object.values(state.held).includes(i));
+    const card = viewer !== null && viewer === state.current ? state.held[viewer] : undefined;
+    const mine = card === undefined ? null : { card, word: wordOf(state, state.cards[card]) };
+    return { phase: "deal", current: state.current ?? "", taken, mine };
+  },
+};

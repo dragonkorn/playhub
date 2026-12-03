@@ -15,8 +15,10 @@ sources:
   - games/four-in-a-row/
   - games/bai-riang/
   - games/salab-rang/
+  - games/kham-klai/
   - docs/adr/0007-two-fixed-frames-by-orientation.md
   - docs/adr/0006-local-play-runs-logic-in-the-browser.md
+  - docs/adr/0008-pass-and-play-hidden-information.md
   - docs/adr/0002-single-worker-hosting.md
 ---
 
@@ -30,7 +32,7 @@ PlayHub lets friends play a board game across devices with a room code and no ac
 - `apps/server`: one Cloudflare Worker. Serves the web build and the API, and runs one Durable Object per room ([ADR-0002](../docs/adr/0002-single-worker-hosting.md)).
 - `packages/game-contract`: the shared types both sides and every game depend on.
 - `packages/ui`: shared design system. See [Design system](design-system.md).
-- `games/<game>`: one folder per game, split into `logic` and `ui`. Four exist: [Battleship](battleship.md), [Four in a Row](four-in-a-row.md), [ใบ้เรียง](bai-riang.md) and [สลับร่าง](salab-rang.md).
+- `games/<game>`: one folder per game, split into `logic` and `ui`. Five exist: [Battleship](battleship.md), [Four in a Row](four-in-a-row.md), [ใบ้เรียง](bai-riang.md), [สลับร่าง](salab-rang.md) and [คำใกล้](kham-klai.md).
 
 Screens use a landscape or a portrait frame, so the app runs on iPads and phones. See [Screens and frames](screens-and-frames.md).
 
@@ -42,7 +44,7 @@ Apps depend on games. Games depend on `game-contract` and `packages/ui`, never o
 
 A device sends a move over WebSocket. The room validates it, applies the game's rules, saves, then sends each player a personal snapshot. See [Realtime and storage](realtime-and-storage.md).
 
-The one exception is [Local play](local-play.md): everyone shares one device, and the browser runs the game's rules with no server ([ADR-0006](../docs/adr/0006-local-play-runs-logic-in-the-browser.md)).
+The one exception is [Local play](local-play.md): everyone shares one device, and the browser runs the game's rules with no server ([ADR-0006](../docs/adr/0006-local-play-runs-logic-in-the-browser.md), [ADR-0008](../docs/adr/0008-pass-and-play-hidden-information.md)). [คำใกล้](kham-klai.md) is played this way only.
 
 ## Caching
 

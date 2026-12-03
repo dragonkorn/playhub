@@ -701,7 +701,84 @@ async function salabRang() {
   for (const p of pages) await p.context().close();
 }
 
-const scenarios = { home, caching, feedback, fullGame, tenPlayers, elimination, languageAndScale, disconnect, fourInARow, fourInARowDraw, localPlay, baiRiang, salabRang };
+/** คำใกล้ on one phone: local-only home card, player count, pass-and-play dealing, votes to the end (O2, O9, K19 to K23). */
+async function khamKlai() {
+  const page = await device("kham-klai", 20, PHONE);
+  await page.goto(base);
+  await page.getByRole("button", { name: /^คำใกล้/ }).click();
+  check((await page.getByRole("button", { name: "สร้างห้อง" }).count()) === 0, "a local-only game offers no room (O9)");
+  await page.getByRole("button", { name: "เล่นในเครื่องนี้" }).click();
+  const count = page.getByTestId("local-count");
+  check((await count.innerText()) === "5", "local play starts at the game's minimum count (O2)");
+  await page.getByRole("button", { name: "เพิ่มผู้เล่น" }).click();
+  check((await page.locator("input").count()) === 6, "more players adds a name field (O2)");
+  await page.getByRole("button", { name: "ลดผู้เล่น" }).click();
+  check((await page.getByRole("button", { name: "ลดผู้เล่น" }).isDisabled()), "the count can't go below the minimum (O2)");
+  await fits(page, "the คำใกล้ setup screen");
+  await shot(page, "kham-klai-setup");
+  const names = ["มีนา", "Arm", "ต้น", "Bee", "ปอ"];
+  for (const [i, name] of names.entries()) await page.locator("input").nth(i).fill(name);
+  await page.getByRole("button", { name: "เริ่มเล่น" }).click();
+
+  let blanks = 0;
+  for (const [i, name] of names.entries()) {
+    await page.getByRole("heading", { name: `ส่งเครื่องให้ ${name}` }).waitFor();
+    if (i === 0) {
+      await fits(page, "the handover screen");
+      await shot(page, "kham-klai-handover");
+    }
+    if (i === 1) {
+      await page.reload();
+      await page.getByRole("heading", { name: `ส่งเครื่องให้ ${name}` }).waitFor();
+      check(true, "a reload mid-deal resumes at the same seat's handover");
+    }
+    await page.getByRole("button", { name: `ฉันคือ ${name}` }).click();
+    if (i === 0) await shot(page, "kham-klai-pick");
+    await page.getByRole("button", { name: /^การ์ดใบที่ \d+$/ }).first().click();
+    await page.getByTestId("word").waitFor();
+    if ((await page.getByTestId("word").innerText()) === "คุณคือคนไม่รู้เรื่อง") blanks++;
+    if (i === 0) {
+      await fits(page, "a turned-over card");
+      await shot(page, "kham-klai-card");
+    }
+    await page.getByRole("button", { name: "จำแล้ว ซ่อนการ์ด" }).click();
+  }
+  check(blanks === 1, "exactly one player is clueless (K2)");
+
+  await page.getByRole("heading", { name: "ใบ้แล้วโหวต" }).waitFor();
+  await fits(page, "the vote screen");
+  await shot(page, "kham-klai-play");
+  for (let round = 0; round < 5; round++) {
+    if (await page.getByRole("button", { name: "ดูผล" }).isVisible()) break;
+    await page.getByRole("button", { name: "โหวตออก" }).first().click();
+    if (round === 0) await shot(page, "kham-klai-confirm");
+    await page.getByRole("button", { name: "เอาออก" }).click();
+    await page.getByRole("button", { name: /^(เล่นต่อ|ส่งคำตอบ|ดูผล)$/ }).first().waitFor();
+    if (await page.getByRole("button", { name: "ส่งคำตอบ" }).isVisible()) {
+      await shot(page, "kham-klai-guess");
+      await page.locator("input").fill("ไม่ใช่คำนี้แน่");
+      await page.getByRole("button", { name: "ส่งคำตอบ" }).click();
+      await page.getByRole("button", { name: /^(เล่นต่อ|ดูผล)$/ }).first().waitFor();
+    }
+    if (round === 0) await shot(page, "kham-klai-reveal");
+    if (await page.getByRole("button", { name: "เล่นต่อ" }).isVisible()) await page.getByRole("button", { name: "เล่นต่อ" }).click();
+  }
+  await page.getByRole("button", { name: "ดูผล" }).waitFor();
+  check((await page.locator("main li").count()) === 5, "the end shows every player's role (K22)");
+  await fits(page, "the answers screen");
+  await shot(page, "kham-klai-answers");
+  await page.getByRole("button", { name: "ดูผล" }).click();
+  await page.getByRole("heading", { name: /^(ฝ่ายคนดีชนะ|ฝ่ายคนร้ายชนะ|คนไม่รู้เรื่องชนะ)$/ }).waitFor();
+  check(true, "the result names the winning side (L12)");
+  await fits(page, "the คำใกล้ result");
+  await shot(page, "kham-klai-result");
+  await page.getByRole("button", { name: "เล่นอีกครั้ง" }).click();
+  await page.getByRole("heading", { name: `ส่งเครื่องให้ ${names[0]}` }).waitFor();
+  check(true, "play again deals straight away with the same names (K23)");
+  await page.context().close();
+}
+
+const scenarios = { home, caching, feedback, fullGame, tenPlayers, elimination, languageAndScale, disconnect, fourInARow, fourInARowDraw, localPlay, baiRiang, salabRang, khamKlai };
 for (const [name, run] of Object.entries(scenarios)) {
   if (!only || only === name) await run();
 }

@@ -18,8 +18,13 @@ export function ResultPage({ snapshot, me, send, leave, showBoards }: Props) {
   const { t } = useTranslation();
   const ranking = snapshot.ranking ?? [];
   const nameOf = (id: PlayerId) => snapshot.players.find((p) => p.id === id)?.name ?? "?";
-  const { title, line, team } = resultOf(snapshot, games[snapshot.gameId]?.resultLine);
-  const heading = title.winner === undefined ? t(title.key) : t(title.key, { name: nameOf(title.winner) });
+  const ui = games[snapshot.gameId];
+  const { title, line, team } = resultOf(snapshot, ui?.resultLine, ui?.resultTitle);
+  const heading = title.game
+    ? t(title.key, { ns: snapshot.gameId, ...title.params })
+    : title.winner === undefined
+      ? t(title.key)
+      : t(title.key, { name: nameOf(title.winner) });
   const lineText = t(line.key, { ns: snapshot.gameId, defaultValue: "", ...line.params });
   const boards = t("result.boards", { ns: snapshot.gameId, defaultValue: t("result.boards") });
 

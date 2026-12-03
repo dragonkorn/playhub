@@ -33,4 +33,9 @@ describe("resultOf", () => {
     });
     expect(resultOf(snapshot({ ranking: [["a", "b"]], team: "won" })).title).toEqual({ key: "result.teamWon" });
   });
+
+  it("takes the title from the game's final view when it gives one (L12)", () => {
+    const title = (view: unknown) => ({ code: "result.side", params: { level: (view as { level: number }).level } });
+    expect(resultOf(snapshot({ ranking: [["a", "b"], ["c"]] }), undefined, title).title).toEqual({ key: "result.side", params: { level: 2 }, game: true });
+  });
 });

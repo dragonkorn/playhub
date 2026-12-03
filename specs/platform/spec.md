@@ -57,6 +57,7 @@ any phase ──1 hour inactive──► deleted
 - **L9** A game can supply the result line from its final view through `resultLine`, which returns a message code in the game's catalog. It replaces L7's line.
 - **L10** The result screen's board button can be relabeled with `result.boards` in the game's catalog. On the board opened from it, the back button sits at the bottom center, clear of the game's top bar.
 - **L11** A game can refuse a start through `startError(options, playerCount)`, which returns a code in the game's catalog or null. The server rejects such a start with that code, and puts the code in each lobby snapshot as `startError`, because web can't import `logic` (G3). The lobby disables Start and shows the game's `start.<code>` message, and the options panel receives the seated count.
+- **L12** A game whose winners are a side rather than one player can supply the result title from its final view through `resultTitle`, a message code in the game's catalog. It replaces L6's title.
 
 ## 5. Turns and blocking
 
@@ -100,6 +101,8 @@ export interface GameMeta {
   orientations: readonly Orientation[];
   /** Can be played by everyone on one device (O1). */
   localPlay?: boolean;
+  /** Offers only local play, with no online rooms (O9). */
+  localOnly?: boolean;
 }
 
 /** Translatable text. The client renders it, the server never sends sentences. */
@@ -177,11 +180,13 @@ export interface GameUi<View, Move, Options> {
   holdsFinish?: boolean;
   /** The result line from the final view, as a code in the game's catalog (L9). */
   resultLine?: (view: View) => Message;
+  /** The result title from the final view, as a code in the game's catalog (L12). */
+  resultTitle?: (view: View) => Message;
 }
 ```
 
 - **G1** All game functions are pure and synchronous. State is JSON-serializable. Any game log, such as public shot results, lives in state and reaches players through `viewFor`.
-- **G2** Adding a game means adding one folder plus one registration line in each of `apps/server` and `apps/web`.
+- **G2** Adding a game means adding one folder plus one registration line in each of `apps/server` and `apps/web`. A local-only game registers in `apps/web` only (O9).
 - **G3** The server imports only `logic`. Web imports only `ui`, except the `logic` of local-play games (O3). Enforce this with package exports.
 - **G4** `packages/game-contract` ships a test kit that every game must pass: a random playthrough always finishes, state survives a JSON round trip, and no view contains another player's secret data.
 
@@ -310,14 +315,15 @@ The library is `react-i18next`.
 
 Two or more people can play one game on one device, with no room and no network (ADR-0006).
 
-- **O1** A game opts in with `meta.localPlay: true`. Only a game with no hidden information and one active player at a time may opt in, because everyone shares one screen.
-- **O2** On the home page, a local-play game shows a Play on this device button. It asks for one name per seat, `minPlayers` to `maxPlayers`. Names follow R6 and must differ, compared case-insensitively.
+- **O1** A game opts in with `meta.localPlay: true`. Everyone shares one screen, so the view for the active seat is what the screen shows. A game with no hidden information and one active player at a time may opt in. A game with hidden information may opt in only as pass-and-play: its view shows a secret only to the current seat, after a handover screen that names who should hold the device (ADR-0008).
+- **O2** On the home page, a local-play game shows a Play on this device button. It asks for one name per seat. When `minPlayers` and `maxPlayers` differ, the player count starts at `minPlayers` and can be changed within that range, keeping the names already typed. Names follow R6 and must differ, compared case-insensitively.
 - **O3** A local game runs entirely on the device: the web app runs the game's `logic`, and nothing goes over the network. Random comes from `crypto.getRandomValues`, injected as the game's `random`.
 - **O4** Seats get the ids `local-1`, `local-2` and so on. The board gets the active player as `me` and `local: true`, so the game names whose turn it is instead of saying "you".
 - **O5** A rejected move shows the same translated toast as online play.
 - **O6** The game is saved on the device after every move, so a reload resumes it. Leaving deletes it.
 - **O7** The end of a local game uses the same result screen. Play again restarts with the same names. There is no lobby, room code, host or disconnect handling.
 - **O8** Registering a local-play game takes one more line in `apps/web`, which maps the game id to its `logic`.
+- **O9** A game can set `meta.localOnly: true` to offer local play only. Its home card hides the name field, Create and Join, and shows Play on this device as the main button. The server does not register it, so a room can't be created for it.
 
 ## 14. Acceptance criteria
 
@@ -352,5 +358,9 @@ Unless noted, these run in Vitest against `engine.ts` with the in-memory reposit
 26. A cooperative outcome reaches the snapshot as `team`, and the result screen says the team won or lost with the game's `resultLine`. (L8, L9)
 27. The portrait frame is used in a portrait viewport for platform screens and portrait games, and a landscape-only game stays landscape with the rotate notice. (C5)
 28. In e2e on a phone-sized portrait viewport, home, join, lobby, a ใบ้เรียง game and the result screen fit the frame with nothing clipped. (C5)
+
+29. A local game with a player range lets the player count change within it, and starts with that many seats. (O2)
+30. A local-only game offers no Create or Join on the home page, and the server refuses a room for it. (O9)
+31. A game's `resultTitle` replaces the result title. (L12)
 
 `pnpm test:e2e` covers real sockets, Durable Object storage and alarms, and the app in headless Chrome. Run it against a local server for UI or protocol changes.

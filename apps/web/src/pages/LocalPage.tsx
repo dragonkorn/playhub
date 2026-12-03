@@ -3,7 +3,7 @@ import { Button, Field, FormLayout, TextInput, Toast } from "@playhub/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { games, localGames } from "../games";
-import { LOCAL_HOST, checkNames, deviceRandom, moveLocal, playAgainLocal, snapshotOf, startLocal, type LocalRecord } from "../model/local-game";
+import { LOCAL_HOST, checkNames, deviceRandom, moveLocal, playAgainLocal, resizeSeats, snapshotOf, startLocal, type LocalRecord } from "../model/local-game";
 import { BOTH } from "../model/frame";
 import { clampName } from "../model/name";
 import { navigate } from "../model/router";
@@ -20,8 +20,7 @@ export function LocalPage({ gameId }: { gameId: string }) {
     const saved = sessions.localGame() as LocalRecord | null;
     return saved?.gameId === gameId ? saved : null;
   });
-  const seats = game?.meta.minPlayers ?? 0;
-  const [names, setNames] = useState<string[]>(() => Array.from({ length: seats }, () => ""));
+  const [names, setNames] = useState<string[]>(() => (game ? resizeSeats(game.meta, [], game.meta.minPlayers) : []));
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [boards, setBoards] = useState(false);
@@ -80,12 +79,45 @@ export function LocalPage({ gameId }: { gameId: string }) {
           </Button>
         }
       >
-        <p className="text-center text-2xl text-muted">{t("name", { ns: gameId })}</p>
-        {names.map((name, i) => (
-          <Field key={i} label={t("local.player", { number: i + 1 })}>
-            <TextInput value={name} onChange={(e) => setNames(names.map((n, j) => (j === i ? clampName(e.target.value) : n)))} />
-          </Field>
-        ))}
+        <p className="text-center text-2xl text-muted tall:text-left tall:text-xl">{t("name", { ns: gameId })}</p>
+        {game.meta.minPlayers !== game.meta.maxPlayers && (
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-xl font-bold">{t("local.count")}</span>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={t("local.fewer")}
+                disabled={names.length <= game.meta.minPlayers}
+                onClick={() => setNames(resizeSeats(game.meta, names, names.length - 1))}
+                className="w-14 text-2xl"
+              >
+                −
+              </Button>
+              <span data-testid="local-count" className="w-10 text-center font-display text-3xl font-bold">
+                {names.length}
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={t("local.more")}
+                disabled={names.length >= game.meta.maxPlayers}
+                onClick={() => setNames(resizeSeats(game.meta, names, names.length + 1))}
+                className="w-14 text-2xl"
+              >
+                +
+              </Button>
+            </div>
+          </div>
+        )}
+        {/* O2: up to 10 names scroll, so Start stays on screen. */}
+        <div className={`-mx-1 grid max-h-[360px] gap-x-4 gap-y-3 overflow-y-auto px-1 tall:max-h-[400px] tall:grid-cols-1 ${names.length > 4 ? "grid-cols-2" : "grid-cols-1"}`}>
+          {names.map((name, i) => (
+            <Field key={i} label={t("local.player", { number: i + 1 })}>
+              <TextInput value={name} onChange={(e) => setNames(names.map((n, j) => (j === i ? clampName(e.target.value) : n)))} />
+            </Field>
+          ))}
+        </div>
         {error && <p className="text-center text-lg text-hit">{t(`error.${error}`)}</p>}
         <Button onClick={start}>{t("local.start")}</Button>
       </FormLayout>

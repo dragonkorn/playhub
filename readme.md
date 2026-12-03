@@ -95,3 +95,13 @@ English name Body Swap. A bluffing party game set at a Thai night market. Target
 - 13 original characters, from the som tam vendor to the temple dog. The host picks a starter, chaos, random or custom set.
 - The market closes when someone reaches the coin goal, or after 4 rounds. Most coins wins.
 - Adds a game-defined start check to the platform, and caps names at 10 characters.
+
+### 5. คำใกล้ (fifth game)
+
+English name Close Words. A social deduction party game played on one phone passed around the table, with no room and no network. Target devices: phone in portrait, or iPad in landscape. Players: 5 to 10.
+
+- Good players share one word, a few bad players get a word close in meaning, and one blank player gets none. Nobody knows their side.
+- Each player picks a face-down card in turn behind a handover screen, reads it, and hides it.
+- The table gives clues and votes out loud. The app reveals each voted-out player's role and word.
+- A voted-out blank player can guess the good word to win at once. All bad out is a good win, and bad players matching good ones is a bad win.
+- Adds pass-and-play secrets, a player count picker and local-only games to the platform.

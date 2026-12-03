@@ -70,25 +70,34 @@ export function HomePage() {
             ))}
           </div>
           <p className="flex-none text-lg leading-snug text-muted tall:text-sm">{t("tagline", { ns: gameId })}</p>
-          <div className="mt-auto flex flex-none flex-col gap-3 tall:gap-2.5">
-            <Field label={t("home.name")}>
-              <TextInput value={name} onChange={(e) => setName(clampName(e.target.value))} />
-            </Field>
-            {error && <p className="text-lg text-hit">{t(`error.${error}`)}</p>}
-            <Button disabled={busy} onClick={create} className="tall:h-16">
-              {t("home.create")}
-            </Button>
-            <div className={`grid gap-3 ${games[gameId]?.meta.localPlay ? "grid-cols-2" : ""}`}>
-              <Button variant="secondary" size="lg" onClick={() => navigate("/join")}>
-                {t("home.join")}
+          {games[gameId]?.meta.localOnly ? (
+            // O9: a local-only game has no room to create or join.
+            <div className="mt-auto flex flex-none flex-col gap-3 tall:gap-2.5">
+              <Button onClick={() => navigate(`/local/${gameId}`)} className="tall:h-16">
+                {t("home.local")}
               </Button>
-              {games[gameId]?.meta.localPlay && (
-                <Button variant="secondary" size="lg" onClick={() => navigate(`/local/${gameId}`)}>
-                  {t("home.local")}
-                </Button>
-              )}
             </div>
-          </div>
+          ) : (
+            <div className="mt-auto flex flex-none flex-col gap-3 tall:gap-2.5">
+              <Field label={t("home.name")}>
+                <TextInput value={name} onChange={(e) => setName(clampName(e.target.value))} />
+              </Field>
+              {error && <p className="text-lg text-hit">{t(`error.${error}`)}</p>}
+              <Button disabled={busy} onClick={create} className="tall:h-16">
+                {t("home.create")}
+              </Button>
+              <div className={`grid gap-3 ${games[gameId]?.meta.localPlay ? "grid-cols-2" : ""}`}>
+                <Button variant="secondary" size="lg" onClick={() => navigate("/join")}>
+                  {t("home.join")}
+                </Button>
+                {games[gameId]?.meta.localPlay && (
+                  <Button variant="secondary" size="lg" onClick={() => navigate(`/local/${gameId}`)}>
+                    {t("home.local")}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
         </>
       }
     />

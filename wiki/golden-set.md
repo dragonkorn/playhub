@@ -54,3 +54,10 @@ Questions for checking wiki accuracy. Answers and evidence come from sources, ne
 | 48 | Can a สลับร่าง player skip a power they claimed? | Yes. `done` in the power phase skips it, which matters when no legal target is left. | `specs/games/salab-rang/spec.md` W18, `games/salab-rang/src/logic/index.ts` |
 | 49 | Has hold to peek in สลับร่าง been tried on a real phone? | `UNVERIFIED`. Only headless Chrome so far. | `docs/changes/2026-11-04-salab-rang.md` |
 | 50 | What happens to the home page when more games are added? | The two-column game grid scrolls, and the name field, Create and Join stay on screen. | `specs/platform/spec.md` C8, `apps/web/src/pages/HomePage.tsx` |
+| 51 | Can คำใกล้ be played in an online room? | No. It is local only: the home card shows only Play on this device, and the server doesn't register it. | `specs/platform/spec.md` O9, `games/kham-klai/src/logic/meta.ts`, `apps/server/src/games.ts` |
+| 52 | How many bad players does a 7-player คำใกล้ game deal? | 2, with 4 good and 1 blank. | `specs/games/kham-klai/spec.md` K2, `games/kham-klai/src/logic/index.ts`, `rolesFor` |
+| 53 | Does a คำใกล้ player learn whether they are good or bad when they look at their card? | No. They see only their word, or that they have none. | `specs/games/kham-klai/spec.md` K17 |
+| 54 | Who decides whether the blank player's guess is right, and why? | The UI, in `ui/model/guess.ts`, because the words live in the catalog and the logic holds only a pair index. | `specs/games/kham-klai/spec.md` K11, K21; `games/kham-klai/src/ui/model/guess.ts` |
+| 55 | Does the blank player win when the good side wins? | Yes, if still in the game. A blank player voted out who guessed wrong does not. | `specs/games/kham-klai/spec.md` K13, `games/kham-klai/src/logic/index.ts`, `outcome` |
+| 56 | Can the local play setup change the number of players? | Yes, within the game's range when the range isn't one number, keeping typed names. | `specs/platform/spec.md` O2, `apps/web/src/model/local-game.ts`, `resizeSeats` |
+| 57 | Has คำใกล้ been played by a real group on a real phone? | `UNVERIFIED`. Only headless Chrome so far. | `wiki/testing.md` |

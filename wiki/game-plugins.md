@@ -7,6 +7,7 @@ sources:
   - games/four-in-a-row/
   - games/bai-riang/
   - games/salab-rang/
+  - games/kham-klai/
   - apps/web/src/pages/LocalPage.tsx
   - apps/server/src/games.ts
   - apps/web/src/games.ts
@@ -17,7 +18,7 @@ sources:
 
 # Game plug-ins
 
-A game is one folder with two entry points. Adding a game needs one registration line in each app, in `apps/server/src/games.ts` and `apps/web/src/games.ts` (G2). The home page and the atomic rules test pick up new games by themselves. A game that offers [Local play](local-play.md) needs one more line in `localGames` (O8). Four games exist: [Battleship](battleship.md), [Four in a Row](four-in-a-row.md), [ใบ้เรียง](bai-riang.md) and [สลับร่าง](salab-rang.md).
+A game is one folder with two entry points. Adding a game needs one registration line in each app, in `apps/server/src/games.ts` and `apps/web/src/games.ts` (G2). The home page and the atomic rules test pick up new games by themselves. A game that offers [Local play](local-play.md) needs one more line in `localGames` (O8), and a local-only game skips the server line (O9). Five games exist: [Battleship](battleship.md), [Four in a Row](four-in-a-row.md), [ใบ้เรียง](bai-riang.md), [สลับร่าง](salab-rang.md) and [คำใกล้](kham-klai.md), which is local only.
 
 - `logic` runs on the server. It is pure TypeScript with rules, per-player views and no React.
 - `ui` runs in the browser. It holds the board, optional options panel and translations.
@@ -46,11 +47,11 @@ The platform renders the game's `Board` in `apps/web/src/pages/RoomPage.tsx`. Be
 - `holding` and `release`: control of the moment the result screen appears.
 - `local`: true when every seat plays on this device, and `me` is whoever is active (O4).
 
-Normally the result screen appears as soon as the game ends. A game that sets `holdsFinish` keeps its board on screen until it calls `release`. Battleship and Four in a Row do this so the last move can play. A game also gives the result screen its top line through `result.win` and `result.draw` in its catalog (L7), or from its final view through `resultLine` (L9), and can rename the board button with `result.boards` (L10).
+Normally the result screen appears as soon as the game ends. A game that sets `holdsFinish` keeps its board on screen until it calls `release`. Battleship and Four in a Row do this so the last move can play. A game also gives the result screen its top line through `result.win` and `result.draw` in its catalog (L7), or from its final view through `resultLine` (L9), and can rename the board button with `result.boards` (L10). A game whose winners are a side can replace the title through `resultTitle` (L12), as [คำใกล้](kham-klai.md) does.
 
 ## What a game declares
 
-`meta` holds the player range, the `orientations` its screen lays out for ([Screens and frames](screens-and-frames.md)), and `localPlay`. A cooperative game adds `team` to its outcome, which reaches the snapshot as `team` (L8).
+`meta` holds the player range, the `orientations` its screen lays out for ([Screens and frames](screens-and-frames.md)), `localPlay` and `localOnly`. A cooperative game adds `team` to its outcome, which reaches the snapshot as `team` (L8).
 
 A game can also define `startError(options, playerCount)` to refuse a start with a code from its catalog, and its options panel receives `playerCount` (L11). [สลับร่าง](salab-rang.md) uses both for its custom card set.
 

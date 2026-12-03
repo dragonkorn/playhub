@@ -3,6 +3,7 @@ status: implemented
 sources:
   - specs/platform/spec.md
   - docs/adr/0006-local-play-runs-logic-in-the-browser.md
+  - docs/adr/0008-pass-and-play-hidden-information.md
   - apps/web/src/model/local-game.ts
   - apps/web/src/pages/LocalPage.tsx
   - apps/web/src/games.ts
@@ -10,15 +11,15 @@ sources:
 
 # Local play
 
-Two or more people can play one game on one device, with no room, no server and no network (spec section 13). Only games that set `meta.localPlay` offer it, and only games with no hidden information and one active player at a time may set it (O1). Today that is [Four in a Row](four-in-a-row.md).
+Two or more people can play one game on one device, with no room, no server and no network (spec section 13). Only games that set `meta.localPlay` offer it (O1). A game with no hidden information may opt in, such as [Four in a Row](four-in-a-row.md). A game with secrets may opt in only as pass-and-play, showing a secret only to the current seat after a handover screen, such as [คำใกล้](kham-klai.md) ([ADR-0008](../docs/adr/0008-pass-and-play-hidden-information.md)). A game that sets `meta.localOnly` offers nothing else: its home card shows only Play on this device, and the server doesn't register it (O9).
 
 ## Why the browser runs the rules
 
-Normally the web app never imports a game's `logic` (G3), so secrets stay on the server. Local play has no secrets and no referee to protect, and it must work offline, so the web app runs the `logic` of local-play games itself ([ADR-0006](../docs/adr/0006-local-play-runs-logic-in-the-browser.md)). Each such game needs one extra line in `localGames` in `apps/web/src/games.ts` (O8).
+Normally the web app never imports a game's `logic` (G3), so secrets stay on the server. Local play has no referee to protect, and it must work offline, so the web app runs the `logic` of local-play games itself ([ADR-0006](../docs/adr/0006-local-play-runs-logic-in-the-browser.md)). Each such game needs one extra line in `localGames` in `apps/web/src/games.ts` (O8).
 
 ## How it works
 
-1. The home page shows Play on this device for a local-play game. The player enters one name per seat. Names follow the same rule as online play, through `normalizeName` in `game-contract`, and must differ (O2).
+1. The home page shows Play on this device for a local-play game. The player enters one name per seat. A game with a player range gets a count picker, starting at its minimum, and `resizeSeats` keeps names already typed (O2). Names follow the same rule as online play, through `normalizeName` in `game-contract`, and must differ (O2).
 2. `apps/web/src/model/local-game.ts` sets up and applies moves with the game's own functions, using browser randomness from `crypto.getRandomValues` (O3).
 3. It builds the same `RoomSnapshot` shape as a room, so the board and the result screen are shared. The board gets the active seat as `me`, plus `local: true` (O4).
 4. A refused move shows the game's translated toast (O5).

@@ -2,7 +2,7 @@ import { fourInARow } from "@playhub/game-four-in-a-row/logic";
 import type { GameDefinition } from "@playhub/game-contract";
 import { seededRandom } from "@playhub/game-contract/testing";
 import { describe, expect, it } from "vitest";
-import { LOCAL_HOST, checkNames, moveLocal, playAgainLocal, snapshotOf, startLocal } from "./local-game";
+import { LOCAL_HOST, checkNames, moveLocal, playAgainLocal, resizeSeats, snapshotOf, startLocal } from "./local-game";
 
 const game = fourInARow as unknown as GameDefinition<unknown, unknown, unknown, unknown>;
 const random = seededRandom(3);
@@ -33,6 +33,21 @@ describe("local play names (O2)", () => {
 
   it("refuses the same name twice, ignoring case", () => {
     expect(checkNames(game, ["Arm", "arm"])).toEqual({ ok: false, code: "name_taken" });
+  });
+});
+
+describe("local player count (O2)", () => {
+  it("starts at the game's minimum and keeps typed names when the count changes", () => {
+    const range = { minPlayers: 5, maxPlayers: 10 };
+    expect(resizeSeats(range, [], 5)).toEqual(["", "", "", "", ""]);
+    expect(resizeSeats(range, ["a", "b", "c", "d", "e"], 7)).toEqual(["a", "b", "c", "d", "e", "", ""]);
+    expect(resizeSeats(range, ["a", "b", "c", "d", "e", "f"], 5)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("stays within the game's range", () => {
+    const range = { minPlayers: 5, maxPlayers: 10 };
+    expect(resizeSeats(range, [], 3)).toHaveLength(5);
+    expect(resizeSeats(range, [], 12)).toHaveLength(10);
   });
 });
 

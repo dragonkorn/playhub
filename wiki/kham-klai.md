@@ -1,0 +1,33 @@
+---
+status: implemented
+sources:
+  - specs/games/kham-klai/spec.md
+  - games/kham-klai/
+  - docs/adr/0008-pass-and-play-hidden-information.md
+  - docs/changes/2026-12-03-kham-klai.md
+---
+
+# คำใกล้
+
+A social deduction party game for 5 to 10 players (English: Close Words), played on one phone passed around the table. It is [local play](local-play.md) only, so it has no online room (O9). Rules: [คำใกล้ spec](../specs/games/kham-klai/spec.md). Screenshots: `docs/changes/2026-12-03-kham-klai.md`.
+
+## Sides
+
+Most players are good and share one word. A few are bad and get a word close in meaning, such as บันไดเลื่อน and ลิฟต์. One blank player gets no word. Nobody is told whether they are good or bad, only their word (K2, K17). The counts by player number are in K2 and in `rolesFor` in `games/kham-klai/src/logic/index.ts`.
+
+## Flow
+
+1. **Deal:** in seat order, a handover screen names who should hold the phone. That player picks one face-down card, reads their word, and taps to hide it before passing (K5 to K7, K19).
+2. **Play:** the table gives clues and votes out loud. The app lists everyone, and any player still in can be voted out with a confirm. Each vote reveals that player's role and word (K8, K9, K20).
+3. **Guess:** voting out the blank player asks them to type the good word. A right guess wins at once. A wrong one goes on without showing the word (K10, K11, K21).
+4. **End:** all bad players out is a good win. Good players still in no more than bad ones is a bad win. A blank player still in shares either win (K12, K13). The board shows every role and both words, then the result screen names the winning side through `resultTitle` (L12).
+
+Play again keeps the names and deals at once (K23).
+
+## Words and the guess check
+
+The logic draws a pair index and which word is good, and holds no text (K3). The 50 pairs live in `games/kham-klai/src/ui/words.ts`, in Thai and English. Because the logic can't compare text, the UI checks the guess in `ui/model/guess.ts`. It folds case, spaces and Unicode form, accepts the good word in either language, and sends the result as `correct` (K11, K21).
+
+## What the screen shows
+
+The phone is shared, so `viewFor` decides what anyone looking may see. While dealing, only the current seat, after picking, gets their own card. During play, only voted-out seats show a role. All roles show at the end (K17, K18). Saved local state still holds every card. [ADR-0008](../docs/adr/0008-pass-and-play-hidden-information.md) accepts that trade-off.
