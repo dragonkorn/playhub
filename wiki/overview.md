@@ -20,6 +20,7 @@ sources:
   - docs/adr/0006-local-play-runs-logic-in-the-browser.md
   - docs/adr/0008-pass-and-play-hidden-information.md
   - docs/adr/0002-single-worker-hosting.md
+  - .github/workflows/deploy.yml
 ---
 
 # Overview
@@ -52,4 +53,4 @@ After the first visit, players download no app assets (C6). The service worker h
 
 ## Running it
 
-`pnpm deploy` builds the web app and deploys the Worker. To see how this is tested, read [Testing](testing.md).
+`pnpm deploy` builds the web app and deploys the Worker. GitHub Actions runs it on every push to `main`, after typecheck and unit tests, in `.github/workflows/deploy.yml`, using the repository secret `CLOUDFLARE_API_TOKEN`. Without the secret, the run deploys nothing and warns. It can also be started by hand from the Actions tab. A cloud Claude session can't deploy directly, because its proxy replaces the short-lived token Cloudflare uses for asset uploads (`UNVERIFIED` beyond the 401 it caused). To see how this is tested, read [Testing](testing.md).
