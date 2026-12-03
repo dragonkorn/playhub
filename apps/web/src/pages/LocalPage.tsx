@@ -49,9 +49,12 @@ export function LocalPage({ gameId }: { gameId: string }) {
   const preferences = useMemo(() => ({ load: sessions.preference, save: sessions.savePreference }), []);
 
   const leave = useCallback(() => {
+    // O10: the next local start of this game avoids what this one used.
+    const current = sessions.localGame() as LocalRecord | null;
+    if (current?.gameId === gameId) sessions.saveLastLocalState(gameId, current.state);
     sessions.saveLocalGame(null);
     navigate("/");
-  }, []);
+  }, [gameId]);
 
   const holding = snapshot?.phase === "finished" && Boolean(ui?.holdsFinish) && !released;
   const onBoard = snapshot?.phase === "playing" || boards || holding;
@@ -68,7 +71,7 @@ export function LocalPage({ gameId }: { gameId: string }) {
     const start = () => {
       const checked = checkNames(game, names);
       if (!checked.ok) return setError(checked.code);
-      save(startLocal(game, gameId, checked.names, deviceRandom));
+      save(startLocal(game, gameId, checked.names, deviceRandom, 0, sessions.lastLocalState(gameId)));
     };
     return (
       <FormLayout

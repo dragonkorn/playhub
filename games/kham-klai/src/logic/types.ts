@@ -41,6 +41,8 @@ export interface State {
   guess: Guess | null;
   winner: Side | null;
   survived: boolean;
+  /** Pairs of the last games on this device, oldest first, this game's last (K3a). */
+  recent: number[];
 }
 
 export interface Seat {

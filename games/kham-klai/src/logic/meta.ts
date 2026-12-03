@@ -10,7 +10,10 @@ export const meta: GameMeta = {
 };
 
 /** Word pairs in the catalog. The logic draws a pair index and never holds text (K3). */
-export const PAIR_COUNT = 50;
+export const PAIR_COUNT = 100;
+
+/** Games in a row that never share a pair (K3a). */
+export const NO_REPEAT = 10;
 
 /** Longest guess the blank player may type (K11). */
 export const MAX_GUESS = 40;

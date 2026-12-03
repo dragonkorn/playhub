@@ -25,6 +25,6 @@ Normally the web app never imports a game's `logic` (G3), so secrets stay on the
 4. A refused move shows the game's translated toast (O5).
 5. The game is saved in `SessionRepository` after every move, so a reload resumes it. Leaving deletes it (O6).
 
-There is no lobby, room code, host or disconnect handling. Play again restarts with the same names (O7).
+There is no lobby, room code, host or disconnect handling. Play again restarts with the same names (O7). Play again, and a new start after leaving, hand the game its previous state as `previous`, so a game such as [คำใกล้](kham-klai.md) can avoid repeating itself. Leaving keeps that state by game id in `SessionRepository` (O10).
 
 Screen: `apps/web/src/pages/LocalPage.tsx`, at `/local/<gameId>`.

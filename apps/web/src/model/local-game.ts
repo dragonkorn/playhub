@@ -30,9 +30,10 @@ export function resizeSeats(range: { minPlayers: number; maxPlayers: number }, n
   return Array.from({ length: seats }, (_, i) => names[i] ?? "");
 }
 
-export function startLocal(game: Game, gameId: string, names: readonly string[], random: () => number, version = 0): LocalRecord {
+/** Starts a local game, handing it the previous game's state on this device (O10). */
+export function startLocal(game: Game, gameId: string, names: readonly string[], random: () => number, version = 0, previous?: unknown): LocalRecord {
   const players = names.map((_, i) => seatId(i));
-  return { gameId, names: [...names], state: game.setup({ players, options: game.defaultOptions, random }), version };
+  return { gameId, names: [...names], state: game.setup({ players, options: game.defaultOptions, random, previous }), version };
 }
 
 /** Plays a move as the active seat (O4). */
@@ -48,7 +49,7 @@ export function moveLocal(game: Game, record: LocalRecord, raw: unknown, random:
 }
 
 export const playAgainLocal = (game: Game, record: LocalRecord, random: () => number) =>
-  startLocal(game, record.gameId, record.names, random, record.version + 1);
+  startLocal(game, record.gameId, record.names, random, record.version + 1, record.state);
 
 /** The same snapshot shape as online play, so the result screen is shared (O7). */
 export function snapshotOf(game: Game, record: LocalRecord): RoomSnapshot {

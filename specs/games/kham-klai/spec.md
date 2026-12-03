@@ -22,7 +22,8 @@ meta = { id: "kham-klai", minPlayers: 5, maxPlayers: 10, orientations: ["portrai
   | 9 | 5 | 3 | 1 |
   | 10 | 6 | 3 | 1 |
 
-- **K3** At setup, `random` draws one word pair out of `PAIR_COUNT`, and a coin flip decides which word of the pair is the good word. The words themselves live in the game's catalog by pair index, because the logic holds no text (I2).
+- **K3** At setup, `random` draws one word pair out of `PAIR_COUNT` (100), and a coin flip decides which word of the pair is the good word. The words themselves live in the game's catalog by pair index, because the logic holds no text (I2).
+- **K3a** No two games within any 10 in a row on one device share a pair. Setup reads `recent` from the previous game (O10) and draws only from pairs not among its last 9. The new state's `recent` is those 9 plus its own pair. A missing or malformed previous game counts as none.
 - **K4** At setup, the roles are shuffled with `random` onto face-down cards, one card per player, numbered from 1.
 
 ## 2. Dealing
@@ -108,6 +109,8 @@ interface State {
   guess: { text: string; correct: boolean } | null;
   winner: Side | null;
   survived: boolean;
+  /** Pairs of the last games on this device, oldest first, this game's last. At most 10 (K3a). */
+  recent: number[];
 }
 
 type View =

@@ -25,6 +25,8 @@ export interface GameContext<Options> {
   options: Options;
   /** Injected so tests are deterministic. Games must not call Math.random. */
   random: () => number;
+  /** The previous game's final state on this device, untrusted, for local play only (O10). */
+  previous?: unknown;
 }
 
 export type Team = "won" | "lost";

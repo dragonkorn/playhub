@@ -26,7 +26,7 @@ Play again keeps the names and deals at once (K23).
 
 ## Words and the guess check
 
-The logic draws a pair index and which word is good, and holds no text (K3). The 50 pairs live in `games/kham-klai/src/ui/words.ts`, in Thai and English. Because the logic can't compare text, the UI checks the guess in `ui/model/guess.ts`. It folds case, spaces and Unicode form, accepts the good word in either language, and sends the result as `correct` (K11, K21).
+The logic draws a pair index and which word is good, and holds no text (K3). The 100 pairs live in `games/kham-klai/src/ui/words.ts`, in Thai and English, and no word appears twice. No 10 games in a row on one device share a pair: each game keeps the last pairs in `recent`, and local play hands the previous game's state to the next setup, even after leaving (K3a, O10). Because the logic can't compare text, the UI checks the guess in `ui/model/guess.ts`. It folds case, spaces and Unicode form, accepts the good word in either language, and sends the result as `correct` (K11, K21).
 
 ## What the screen shows
 

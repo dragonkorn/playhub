@@ -108,3 +108,22 @@ describe("end of a local game (O7)", () => {
     expect(again.version).toBeGreaterThan(won.version);
   });
 });
+
+describe("previous game (O10)", () => {
+  const seen: unknown[] = [];
+  const spy = {
+    ...game,
+    setup: (ctx: Parameters<typeof game.setup>[0]) => {
+      seen.push(ctx.previous);
+      return game.setup(ctx);
+    },
+  } as typeof game;
+
+  it("hands a new start the previous state, and play again the game just played", () => {
+    seen.length = 0;
+    const first = startLocal(spy, "four-in-a-row", ["มีนา", "Arm"], random, 0, { last: 1 });
+    playAgainLocal(spy, first, random);
+    expect(seen).toEqual([{ last: 1 }, first.state]);
+  });
+});
+

@@ -76,6 +76,46 @@ describe("setup", () => {
   });
 });
 
+describe("no repeated pairs (K3a)", () => {
+  /** Plays games back to back on one device, each handed the one before. */
+  function series(count: number, seed: number) {
+    const rand = seededRandom(seed);
+    const games: State[] = [];
+    for (let i = 0; i < count; i++) games.push(khamKlai.setup({ players: seats(5), options: {}, random: rand, previous: games.at(-1) }));
+    return games;
+  }
+
+  it("has 100 pairs", () => {
+    expect(PAIR_COUNT).toBe(100);
+  });
+
+  it("never repeats a pair within any 10 games in a row", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const pairs = series(60, seed).map((g) => g.pair);
+      for (let i = 0; i + 10 <= pairs.length; i++) expect(new Set(pairs.slice(i, i + 10)).size).toBe(10);
+    }
+  });
+
+  it("keeps the last 10 pairs, this game's last", () => {
+    const games = series(12, 5);
+    expect(games[0]!.recent).toEqual([games[0]!.pair]);
+    expect(games[11]!.recent).toEqual(games.slice(2).map((g) => g.pair));
+  });
+
+  it("treats a missing or malformed previous game as none", () => {
+    for (const previous of [undefined, null, "x", { recent: "x" }, { recent: [1.5, -1, 400, "2"] }]) {
+      const state = khamKlai.setup({ players: seats(5), options: {}, random: seededRandom(2), previous });
+      expect(state.recent).toEqual([state.pair]);
+    }
+  });
+
+  it("keeps only valid pairs from a partly malformed history", () => {
+    const state = khamKlai.setup({ players: seats(5), options: {}, random: seededRandom(2), previous: { recent: [3, "x", 4] } });
+    expect(state.recent).toEqual([3, 4, state.pair]);
+    expect([3, 4]).not.toContain(state.pair);
+  });
+});
+
 describe("dealing", () => {
   it("starts with nobody holding the phone and every seat waiting (K5)", () => {
     const state = start();

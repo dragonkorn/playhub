@@ -18,6 +18,9 @@ export interface SessionRepository {
   /** The local game in progress on this device, or null (O6). */
   localGame(): unknown;
   saveLocalGame(value: unknown): void;
+  /** The state of the last local game of this game on this device, kept after leaving (O10). */
+  lastLocalState(gameId: string): unknown;
+  saveLastLocalState(gameId: string, state: unknown): void;
 }
 
 const read = (key: string): unknown => {
@@ -53,4 +56,6 @@ export const sessions: SessionRepository = {
   savePreference: (name, value) => write(`playhub.pref.${name}`, value),
   localGame: () => read("playhub.local"),
   saveLocalGame: (value) => write("playhub.local", value),
+  lastLocalState: (gameId) => read(`playhub.local.last.${gameId}`),
+  saveLastLocalState: (gameId, state) => write(`playhub.local.last.${gameId}`, state),
 };

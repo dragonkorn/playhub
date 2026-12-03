@@ -35,6 +35,8 @@ The platform asks a game a few questions and never looks inside its state:
 - Who has been eliminated, and is it over? `eliminatedPlayers`, `outcome`
 - This player is gone, how do you continue? `removePlayer`
 
+Local play also hands `setup` the previous game's state as `previous`, untrusted, so a game can avoid repeats (O10).
+
 `viewFor` is what protects hidden information. Every game must pass the shared test kit, which checks that no view leaks secrets (G4).
 
 ## What a board receives

@@ -837,7 +837,7 @@ async function khamKlaiResult(page, count, heading, line) {
   else check((await page.getByText("คนไม่รู้เรื่องรอดจนจบ").count()) === 0, "no survival line when the blank player is out");
 }
 
-/** คำใกล้ played round after round: every way to win, play again with the same people, then a new group (K11 to K14, K23). */
+/** คำใกล้ played round after round: every way to win, play again with the same people, then a new group, with no pair repeated (K3a, K11 to K14, K23, O10). */
 async function khamKlaiRounds() {
   const page = await device("kham-klai-rounds", 20, PHONE);
   await page.goto(`${base}/local/kham-klai`);
@@ -902,6 +902,8 @@ async function khamKlaiRounds() {
   check(Object.values(roles5).filter((r) => r === "bad").length === 2, "6 players deal 2 bad cards (K2)");
   for (const name of second.filter((n) => roles5[n] === "bad")) await khamKlaiVote(page, name, "");
   await khamKlaiResult(page, 6, "ฝ่ายคนดีชนะ", "คนไม่รู้เรื่องรอดจนจบ ชนะด้วย");
+  const recent = await page.evaluate(() => JSON.parse(localStorage.getItem("playhub.local")).state.recent);
+  check(recent.length === 5 && new Set(recent).size === 5, "five games in a row, across leaving, use five different pairs (K3a, O10)");
   await page.context().close();
 }
 

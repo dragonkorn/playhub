@@ -22,4 +22,11 @@ describe("messages (I1, I2, K3)", () => {
       expect(messages.th[`word.${i}.0`]).not.toBe(messages.th[`word.${i}.1`]);
     }
   });
+
+  it("uses every word once, so no pair gives away another", () => {
+    for (const locale of ["th", "en"] as const) {
+      const words = WORDS.flatMap((pair) => pair[locale].map((w) => w.toLocaleLowerCase()));
+      expect(words.filter((w, i) => words.indexOf(w) !== i)).toEqual([]);
+    }
+  });
 });

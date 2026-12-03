@@ -1,5 +1,5 @@
 import type { GameDefinition, MoveResult, Outcome, PlayerId } from "@playhub/game-contract";
-import { MAX_GUESS, PAIR_COUNT, meta } from "./meta";
+import { MAX_GUESS, NO_REPEAT, PAIR_COUNT, meta } from "./meta";
 import type { Move, Options, Role, Seat, State, View, Word } from "./types";
 
 export type { Guess, Move, Options, Role, Seat, Side, View, Word } from "./types";
@@ -11,6 +11,14 @@ const BAD: Record<number, number> = { 5: 1, 6: 2, 7: 2, 8: 2, 9: 3, 10: 3 };
 export function rolesFor(count: number): Role[] {
   const bad = BAD[count] ?? Math.max(1, Math.floor((count - 1) / 3));
   return [...Array<Role>(count - bad - 1).fill("good"), ...Array<Role>(bad).fill("bad"), "blank"];
+}
+
+/** K3a: the pairs of the previous games, read from untrusted storage, keeping only valid ones. */
+function recentOf(previous: unknown): number[] {
+  if (typeof previous !== "object" || previous === null) return [];
+  const recent = (previous as { recent?: unknown }).recent;
+  if (!Array.isArray(recent)) return [];
+  return recent.filter((p): p is number => Number.isInteger(p) && p >= 0 && p < PAIR_COUNT).slice(-(NO_REPEAT - 1));
 }
 
 function shuffle<T>(items: readonly T[], random: () => number): T[] {
@@ -139,11 +147,13 @@ export const khamKlai: GameDefinition<State, Move, View, Options> = {
     }
   },
 
-  setup({ players, random }) {
-    const pair = Math.floor(random() * PAIR_COUNT);
+  setup({ players, random, previous }) {
+    const recent = recentOf(previous);
+    const fresh = Array.from({ length: PAIR_COUNT }, (_, i) => i).filter((i) => !recent.includes(i));
+    const pair = fresh[Math.floor(random() * fresh.length)] as number;
     const goodWord = random() < 0.5 ? 0 : 1;
     const cards = shuffle(rolesFor(players.length), random);
-    return { phase: "deal", order: [...players], pair, goodWord, cards, held: {}, current: null, dealt: [], out: [], guess: null, winner: null, survived: false };
+    return { phase: "deal", order: [...players], pair, goodWord, cards, held: {}, current: null, dealt: [], out: [], guess: null, winner: null, survived: false, recent: [...recent, pair] };
   },
 
   applyMove(state, player, move) {
