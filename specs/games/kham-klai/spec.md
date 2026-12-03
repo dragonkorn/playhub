@@ -7,20 +7,30 @@ Status: accepted. Covers the rules, data and screens of คำใกล้ (Engl
 ## 1. Game setup
 
 ```ts
-meta = { id: "kham-klai", minPlayers: 5, maxPlayers: 10, orientations: ["portrait", "landscape"], localPlay: true, localOnly: true };
+meta = { id: "kham-klai", minPlayers: 5, maxPlayers: 20, orientations: ["portrait", "landscape"], localPlay: true, localOnly: true };
 ```
 
 - **K1** The game has no options. `parseOptions` accepts any object and returns `{}`.
-- **K2** There are three roles. `good` players get the good word, `bad` players get the bad word, and exactly one `blank` player gets no word. The count by players:
+- **K2** There are three roles. `good` players get the good word, `bad` players get the bad word, and exactly one `blank` player gets no word. Good players always outnumber bad ones by at least 2, so one wrong vote never ends the game, and the margin grows with the table. The count by players:
 
-  | Players | good | bad | blank |
-  |---|---|---|---|
-  | 5 | 3 | 1 | 1 |
-  | 6 | 3 | 2 | 1 |
-  | 7 | 4 | 2 | 1 |
-  | 8 | 5 | 2 | 1 |
-  | 9 | 5 | 3 | 1 |
-  | 10 | 6 | 3 | 1 |
+  | Players | good | bad | blank | margin |
+  |---|---|---|---|---|
+  | 5 | 3 | 1 | 1 | 2 |
+  | 6 | 4 | 1 | 1 | 3 |
+  | 7 | 4 | 2 | 1 | 2 |
+  | 8 | 5 | 2 | 1 | 3 |
+  | 9 | 5 | 3 | 1 | 2 |
+  | 10 | 6 | 3 | 1 | 3 |
+  | 11 | 7 | 3 | 1 | 4 |
+  | 12 | 7 | 4 | 1 | 3 |
+  | 13 | 8 | 4 | 1 | 4 |
+  | 14 | 9 | 4 | 1 | 5 |
+  | 15 | 9 | 5 | 1 | 4 |
+  | 16 | 10 | 5 | 1 | 5 |
+  | 17 | 11 | 5 | 1 | 6 |
+  | 18 | 11 | 6 | 1 | 5 |
+  | 19 | 12 | 6 | 1 | 6 |
+  | 20 | 13 | 6 | 1 | 7 |
 
 - **K3** At setup, `random` draws one word pair out of `PAIR_COUNT` (100), and a coin flip decides which word of the pair is the good word. The words themselves live in the game's catalog by pair index, because the logic holds no text (I2).
 - **K3a** No two games within any 10 in a row on one device share a pair. Setup reads `recent` from the previous game (O10) and draws only from pairs not among its last 9. The new state's `recent` is those 9 plus its own pair. A missing or malformed previous game counts as none.
@@ -34,9 +44,11 @@ meta = { id: "kham-klai", minPlayers: 5, maxPlayers: 10, orientations: ["portrai
 
 ## 3. Play
 
-Players give clues and argue out loud. The app takes no part in that and only records the vote.
+Players give clues and argue out loud. The app names who starts each round, records the vote, and lets a player look at their word again.
 
 - **K8** During play every seat still in the game is active, because anyone may tap the button on the shared phone.
+- **K24** Each round, `random` draws who gives the first clue, from the seats still in the game, never the blank player. The rest go around the table, or however the table likes. A round starts when play begins, after each vote that doesn't end the game or wait for a guess, and after a wrong guess.
+- **K25** `{ type: "peek", player }` lets a seat still in the game look at their own card again. That seat becomes the only active one until `{ type: "unpeek" }`. While someone peeks, `out` and another `peek` are rejected with `wrong_phase`. A seat that is out or unknown is rejected with `not_in_game`.
 - **K9** `{ type: "out", player }` removes a voted-out player and reveals their role, with their word. A player who is unknown or already out is rejected with `not_in_game`.
 - **K10** When the player voted out is the blank player, the game waits for a guess. The blank player is then the only active seat, and `out` is rejected with `wrong_phase`.
 - **K11** `{ type: "guess", text, correct }` records the blank player's guess at the good word. `text` is trimmed and holds 1 to 40 characters. The UI decides `correct` (K19), because the words live in the catalog and the logic can't compare text (K3). A correct guess ends the game at once and the blank player wins alone. A wrong guess leaves the blank player out, and play goes on without showing the good word.
@@ -59,7 +71,7 @@ Rejection codes: `wrong_phase`, `not_waiting`, `card_taken`, `off_deck`, `not_in
 The phone is shared, so the view decides what everyone looking at the screen may see.
 
 - **K17** While dealing, the view shows which cards are taken, who is still waiting, and who holds the phone. Only the current seat, after their pick, also gets their own card: the word, or that they are the blank player. It never shows a role as good or bad, because players must not know their side. No other seat's card shows to anyone.
-- **K18** During play, the view lists every seat as in or out. An out seat shows its role and word. A seat still in shows nothing. After the game ends, every role and both words are shown.
+- **K18** During play, the view lists every seat as in or out, and names who starts the round. While a seat peeks, only that seat's view holds its card, as in K17. An out seat shows its role and word. A seat still in shows nothing. After the game ends, every role and both words are shown.
 
 The test kit's secrets for a viewer are every other seat's role while it is still hidden, and any card the viewer is not allowed to see.
 
@@ -71,6 +83,8 @@ Pass-and-play screens, portrait first, on one phone.
 - **K20** During play, the screen lists every player. Each player still in has an Out button, which asks to confirm, then reveals that player's role and word. The table plays its own rounds of clues and votes.
 - **K21** When the blank player is voted out, the screen asks them to type the good word. The UI compares the guess to the good word in Thai and English after NFC, trimming, case folding and removing spaces, then shows whether it was right.
 - **K22** At the end the board stays until the table taps See result (`holdsFinish`), showing every role and both words. The result title names the winning side (`resultTitle`, L12), and the line notes when the blank player survived (`resultLine`, L9).
+- **K26** The play screen shows "{name} เริ่มใบ้ แล้ววนต่อกันไป" above the list, and a "ลืมคำ? ดูคำของฉัน" button. It lists the players still in. The player taps their own name and confirms, sees their word or that they have none, and taps to hide it again (K25).
+- **K27** Every screen works from 5 to 20 players on a phone and an iPad. Lists of names scroll, and the card grid grows more columns as the deck grows, so main buttons stay on screen.
 - **K23** Play again keeps the same players and names, and goes straight to dealing (O7). Seating can change between games, because the deal order is free (K5).
 
 ## 8. Data
@@ -86,7 +100,9 @@ type Move =
   | { type: "pick"; card: number }
   | { type: "pass" }
   | { type: "out"; player: PlayerId }
-  | { type: "guess"; text: string; correct: boolean };
+  | { type: "guess"; text: string; correct: boolean }
+  | { type: "peek"; player: PlayerId }
+  | { type: "unpeek" };
 
 /** A word as the catalog stores it: pair index and which word of the pair. */
 interface Word { pair: number; word: 0 | 1 }
@@ -111,6 +127,10 @@ interface State {
   survived: boolean;
   /** Pairs of the last games on this device, oldest first, this game's last. At most 10 (K3a). */
   recent: number[];
+  /** Who gives the first clue this round (K24). */
+  starter: PlayerId | null;
+  /** The seat looking at their card again during play (K25). */
+  peeking: PlayerId | null;
 }
 
 type View =
@@ -119,6 +139,9 @@ type View =
       phase: "play" | "guess" | "finished";
       seats: { id: PlayerId; out: boolean; role?: Role; word?: Word | null }[];
       lastOut: PlayerId | null;
+      starter: PlayerId | null;
+      /** Only in the peeking seat's own view (K25). */
+      peek: { player: PlayerId; word: Word | null } | null;
       guess: { text: string; correct: boolean } | null;
       /** Set only while the blank player guesses, for the guess check, and after the end. A wrong guess hides it again, so the table can't tell its sides. */
       goodWord: Word | null;
@@ -130,7 +153,7 @@ type View =
 
 ## 9. Acceptance criteria
 
-1. Every player count from 5 to 10 deals the K2 roles, one card each, from a shuffled deck. (K2, K4)
+1. Every player count from 5 to 20 deals the K2 roles, one card each, from a shuffled deck. (K2, K4)
 2. Dealing goes in any order: claim, pick, then pass, with a cancel before the pick, and `not_waiting`, `card_taken`, `off_deck` and `wrong_phase` rejections. (K5 to K7)
 3. While dealing, only the current seat sees its own card, never its role, and only after picking. (K17)
 4. Voting out reveals the role and word, and a vote on an out or unknown player is `not_in_game`. (K9, K18)
@@ -138,3 +161,6 @@ type View =
 6. All bad out is a good win, and good no more than bad is a bad win, with the blank player sharing the win when still in. (K12 to K14)
 7. The game passes the shared test kit. (G4)
 8. In e2e on a phone, five names deal out of seat order through the handover list, a vote reveals a role, and the game reaches the result screen. (K19 to K22)
+9. Each round's first clue never goes to the blank player, and the starter is redrawn each round. (K24)
+10. A peek shows only the peeking seat its word, and blocks votes until it ends. (K25)
+11. In e2e, 20 players deal, peek and vote to the end on a phone, with main buttons on screen. (K26, K27)

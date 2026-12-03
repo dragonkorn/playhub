@@ -3,7 +3,7 @@ import type { GameMeta } from "@playhub/game-contract";
 export const meta: GameMeta = {
   id: "kham-klai",
   minPlayers: 5,
-  maxPlayers: 10,
+  maxPlayers: 20,
   orientations: ["portrait", "landscape"],
   localPlay: true,
   localOnly: true,

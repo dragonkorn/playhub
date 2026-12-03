@@ -50,9 +50,17 @@ describe("setup", () => {
     expect(khamKlai.parseOptions(null)).toBeNull();
   });
 
-  it("deals the role counts for 5 to 10 players, one card each (K2, K4)", () => {
-    const expected: Record<number, [number, number]> = { 5: [3, 1], 6: [3, 2], 7: [4, 2], 8: [5, 2], 9: [5, 3], 10: [6, 3] };
-    for (let count = 5; count <= 10; count++) {
+  it("supports 5 to 20 players", () => {
+    expect([khamKlai.meta.minPlayers, khamKlai.meta.maxPlayers]).toEqual([5, 20]);
+  });
+
+  it("deals the role counts for 5 to 20 players, one card each, good ahead by at least 2 (K2, K4)", () => {
+    const expected: Record<number, [number, number]> = {
+      5: [3, 1], 6: [4, 1], 7: [4, 2], 8: [5, 2], 9: [5, 3], 10: [6, 3], 11: [7, 3], 12: [7, 4],
+      13: [8, 4], 14: [9, 4], 15: [9, 5], 16: [10, 5], 17: [11, 5], 18: [11, 6], 19: [12, 6], 20: [13, 6],
+    };
+    for (let count = 5; count <= 20; count++) {
+      expect(expected[count]![0] - expected[count]![1]).toBeGreaterThanOrEqual(2);
       const cards = start(count).cards;
       expect(cards).toHaveLength(count);
       expect(cards.filter((r) => r === "good")).toHaveLength(expected[count]![0]);
@@ -223,6 +231,84 @@ describe("play", () => {
   });
 });
 
+describe("who starts each round (K24)", () => {
+  it("draws a starter when play begins, never the blank player", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const state = dealAll({ ...start(5, seed), cards: ["good", "good", "good", "bad", "blank"] });
+      expect(state.starter).not.toBeNull();
+      expect(state.starter).not.toBe("p4");
+    }
+  });
+
+  it("can start with any seat still in but the blank one", () => {
+    const starters = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) starters.add(dealAll({ ...start(5, seed), cards: ["good", "good", "good", "bad", "blank"] }).starter!);
+    expect([...starters].sort()).toEqual(["p0", "p1", "p2", "p3"]);
+  });
+
+  it("redraws after a vote, from those still in, never the blank player", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const rand = seededRandom(seed);
+      const state = dealAll({ ...start(7, seed), cards: ["good", "good", "good", "good", "bad", "bad", "blank"] });
+      const result = khamKlai.applyMove(state, "p0", { type: "out", player: "p0" }, rand);
+      if (!result.ok) throw new Error(result.code);
+      expect(["p1", "p2", "p3", "p4", "p5"]).toContain(result.state.starter);
+    }
+  });
+
+  it("redraws after a wrong guess, once the blank player is out", () => {
+    const state = apply(out(fixed(), "p4"), "p4", { type: "guess", text: "x", correct: false });
+    expect(["p0", "p1", "p2", "p3"]).toContain(state.starter);
+    const view = khamKlai.viewFor(state, "p0");
+    if (view.phase === "deal") throw new Error("still dealing");
+    expect(view.starter).toBe(state.starter);
+  });
+});
+
+describe("looking again (K25)", () => {
+  it("shows only the peeking seat its own card, and makes them the only active seat", () => {
+    const state = apply(fixed(), "p0", { type: "peek", player: "p3" });
+    expect(state.peeking).toBe("p3");
+    expect(khamKlai.activePlayers(state)).toEqual(["p3"]);
+    const own = khamKlai.viewFor(state, "p3");
+    if (own.phase === "deal") throw new Error("still dealing");
+    expect(own.peek).toEqual({ player: "p3", word: { pair: state.pair, word: state.goodWord === 0 ? 1 : 0 } });
+    expect(JSON.stringify(own)).not.toMatch(/"role"/);
+    const other = khamKlai.viewFor(state, "p0");
+    if (other.phase === "deal") throw new Error("still dealing");
+    expect(other.peek).toBeNull();
+  });
+
+  it("shows the blank player that they have no word", () => {
+    const view = khamKlai.viewFor(apply(fixed(), "p0", { type: "peek", player: "p4" }), "p4");
+    if (view.phase === "deal") throw new Error("still dealing");
+    expect(view.peek).toEqual({ player: "p4", word: null });
+  });
+
+  it("blocks votes and other peeks until unpeek", () => {
+    const state = apply(fixed(), "p0", { type: "peek", player: "p1" });
+    expect(rejection(state, "p1", { type: "out", player: "p2" })).toBe("wrong_phase");
+    expect(rejection(state, "p1", { type: "peek", player: "p2" })).toBe("wrong_phase");
+    const done = apply(state, "p1", { type: "unpeek" });
+    expect(done.peeking).toBeNull();
+    expect(khamKlai.activePlayers(done)).toEqual(seats(5));
+    expect(rejection(done, "p0", { type: "unpeek" })).toBe("wrong_phase");
+  });
+
+  it("refuses a seat that is out or unknown, and peeks outside play", () => {
+    const state = out(fixed(), "p1");
+    expect(rejection(state, "p0", { type: "peek", player: "p1" })).toBe("not_in_game");
+    expect(rejection(state, "p0", { type: "peek", player: "zz" })).toBe("not_in_game");
+    expect(rejection(apply(start(), "p0", { type: "claim", player: "p0" }), "p0", { type: "peek", player: "p0" })).toBe("wrong_phase");
+  });
+
+  it("parses peek moves", () => {
+    expect(khamKlai.parseMove({ type: "peek", player: "p1" })).toEqual({ type: "peek", player: "p1" });
+    expect(khamKlai.parseMove({ type: "peek", player: 1 })).toBeNull();
+    expect(khamKlai.parseMove({ type: "unpeek" })).toEqual({ type: "unpeek" });
+  });
+});
+
 describe("winning", () => {
   it("is a good win once every bad player is out, shared with a surviving blank player (K12, K13)", () => {
     const state = out(fixed(), "p3");
@@ -302,8 +388,8 @@ describe("what the screen shows (K17)", () => {
 
 const KIT: TestKitAdapter<State, Move, Options> = {
   optionSets: [{}],
-  playerCounts: [5, 6, 7, 8, 9, 10],
-  maxMoves: 60,
+  playerCounts: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+  maxMoves: 300,
   randomMove(state, player, rand) {
     if (state.phase === "deal") {
       if (state.current === null) {
@@ -318,14 +404,17 @@ const KIT: TestKitAdapter<State, Move, Options> = {
       return { type: "pass" };
     }
     if (state.phase === "guess") return { type: "guess", text: "คำ", correct: rand() < 0.3 };
+    if (state.peeking) return { type: "unpeek" };
     const alive = state.order.filter((p) => !state.out.includes(p));
-    return { type: "out", player: alive[Math.floor(rand() * alive.length)]! };
+    const target = alive[Math.floor(rand() * alive.length)]!;
+    return rand() < 0.2 ? { type: "peek", player: target } : { type: "out", player: target };
   },
   secrets(state, viewer) {
     if (state.phase === "finished") return [];
     const hidden = state.order.filter((p) => p !== viewer && !state.out.includes(p));
     const secrets = hidden.map((p) => `"id":"${p}","out":false,"role"`);
     if (state.phase === "deal" && (viewer !== state.current || state.held[viewer] === undefined)) secrets.push(`"mine":{`);
+    if (viewer !== state.peeking) secrets.push(`"peek":{`);
     return secrets;
   },
 };

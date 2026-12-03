@@ -13,7 +13,7 @@ export function CardBack({ number, label, taken, onClick }: CardBackProps) {
       aria-label={label}
       disabled={taken}
       onClick={onClick}
-      className={`flex aspect-[3/4] items-center justify-center rounded-2xl border-3 font-display text-4xl font-bold ${
+      className={`flex aspect-[3/4] items-center justify-center rounded-2xl border-3 font-display text-4xl font-bold tall:text-3xl ${
         taken ? "border-line bg-ground text-line" : "border-signal bg-panel text-signal"
       }`}
     >

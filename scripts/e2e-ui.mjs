@@ -814,6 +814,27 @@ async function khamKlaiDeal(page, order) {
   return words;
 }
 
+/** K24: the starter banner names a seat still in, never the blank player. */
+async function khamKlaiStarter(page, label) {
+  const roles = await khamKlaiRoles(page);
+  const text = await page.getByTestId("starter").innerText();
+  const name = text.replace(/^🎤\s*/, "").replace(/ เริ่มใบ้ แล้ววนต่อกันไป$/, "");
+  check(name in roles && roles[name] !== "blank", `${label}: the first clue goes to ${name}, who is not the blank player (K24)`);
+  return name;
+}
+
+/** K25, K26: one player looks at their word again mid-game, then hides it. */
+async function khamKlaiPeek(page, name, word) {
+  await page.getByRole("button", { name: "ลืมคำ? ดูคำของฉัน" }).click();
+  await page.getByRole("heading", { name: "ใครจะดูคำ" }).waitFor();
+  await page.getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: "ฉันเอง" }).click();
+  await page.getByRole("button", { name: "ใช่ ฉันเอง" }).click();
+  const shown = await page.getByTestId("word").innerText();
+  check(shown === (word || "คุณคือคนไม่รู้เรื่อง"), `${name} sees their own word again mid-game (K25)`);
+  await page.getByRole("button", { name: "ซ่อนแล้ว กลับไปโหวต" }).click();
+  await page.getByRole("heading", { name: "ใบ้แล้วโหวต" }).waitFor();
+}
+
 /** Votes one player out and answers what follows: a guess for the blank player, or the reveal. */
 async function khamKlaiVote(page, name, guess) {
   await page.getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: "โหวตออก" }).click();
@@ -849,6 +870,11 @@ async function khamKlaiRounds() {
   const words1 = await khamKlaiDeal(page, ["ปอ", "Bee", "ต้น", "Arm", "มีนา"]);
   const roles1 = await khamKlaiRoles(page);
   check(Object.values(words1).filter((w) => w === "").length === 1, "game 1 deals one blank card");
+  await khamKlaiStarter(page, "game 1");
+  await khamKlaiPeek(page, "ต้น", words1["ต้น"]);
+  await page.getByRole("button", { name: "ลืมคำ? ดูคำของฉัน" }).click();
+  await page.getByRole("button", { name: "ยกเลิก" }).click();
+  check(await page.getByRole("heading", { name: "ใบ้แล้วโหวต" }).isVisible(), "cancelling the peek goes back to the vote list (K26)");
   const bad1 = first.filter((n) => roles1[n] === "bad");
   for (const name of bad1) await khamKlaiVote(page, name, "");
   await khamKlaiResult(page, 5, "ฝ่ายคนดีชนะ", "คนไม่รู้เรื่องรอดจนจบ ชนะด้วย");
@@ -860,8 +886,11 @@ async function khamKlaiRounds() {
   const roles2 = await khamKlaiRoles(page);
   check(JSON.stringify(roles2) !== JSON.stringify(roles1) || JSON.stringify(words2) !== JSON.stringify(words1), "play again deals fresh cards");
   check((await page.getByText("ออกแล้ว").count()) === 0, "nobody starts game 2 voted out");
+  await khamKlaiStarter(page, "game 2");
   const good2 = first.filter((n) => roles2[n] === "good");
-  for (const name of good2.slice(0, 2)) await khamKlaiVote(page, name, "");
+  await khamKlaiVote(page, good2[0], "");
+  await khamKlaiStarter(page, "game 2 after a vote");
+  await khamKlaiVote(page, good2[1], "");
   await khamKlaiResult(page, 5, "ฝ่ายคนร้ายชนะ", "คนไม่รู้เรื่องรอดจนจบ ชนะด้วย");
 
   // Game 3: the blank player guesses wrong, play goes on, then the good side wins without them (K11, K13).
@@ -899,7 +928,8 @@ async function khamKlaiRounds() {
   check((await page.getByText("มีนา").count()) === 0, "nobody from the old group is listed");
   await khamKlaiDeal(page, [...second].reverse());
   const roles5 = await khamKlaiRoles(page);
-  check(Object.values(roles5).filter((r) => r === "bad").length === 2, "6 players deal 2 bad cards (K2)");
+  check(Object.values(roles5).filter((r) => r === "bad").length === 1, "6 players deal 1 bad card (K2)");
+  await khamKlaiStarter(page, "the new group");
   for (const name of second.filter((n) => roles5[n] === "bad")) await khamKlaiVote(page, name, "");
   await khamKlaiResult(page, 6, "ฝ่ายคนดีชนะ", "คนไม่รู้เรื่องรอดจนจบ ชนะด้วย");
   const recent = await page.evaluate(() => JSON.parse(localStorage.getItem("playhub.local")).state.recent);
@@ -907,7 +937,43 @@ async function khamKlaiRounds() {
   await page.context().close();
 }
 
-const scenarios = { home, caching, feedback, fullGame, tenPlayers, elimination, languageAndScale, disconnect, fourInARow, fourInARowDraw, localPlay, baiRiang, salabRang, khamKlai, khamKlaiRounds };
+/** K27: a table of 20 on a phone: names, dealing, the vote list and the answers all work. */
+async function khamKlaiTwenty() {
+  const page = await device("kham-klai-twenty", 20, PHONE);
+  await page.goto(`${base}/local/kham-klai`);
+  for (let i = 5; i < 20; i++) await page.getByRole("button", { name: "เพิ่มผู้เล่น" }).click();
+  check((await page.getByTestId("local-count").innerText()).includes("20"), "the count goes up to 20 (K27)");
+  check(await page.getByRole("button", { name: "เพิ่มผู้เล่น" }).isDisabled(), "no more than 20 players");
+  const names = Array.from({ length: 20 }, (_, i) => `ผู้เล่น${String(i + 1).padStart(2, "0")}`);
+  for (const [i, name] of names.entries()) await page.locator("input").nth(i).fill(name);
+  check(await page.getByRole("button", { name: "เริ่มเล่น" }).isVisible(), "the start button stays on screen with 20 names");
+  await page.getByRole("button", { name: "เริ่มเล่น" }).click();
+  await page.getByRole("heading", { name: "ส่งเครื่องให้คนถัดไป" }).waitFor();
+  await shot(page, "kham-klai-twenty-handover");
+  const order = [...names].reverse();
+  for (const [i, name] of order.entries()) {
+    await page.getByRole("heading", { name: "ส่งเครื่องให้คนถัดไป" }).waitFor();
+    await page.getByRole("listitem").filter({ hasText: new RegExp(`^${name}`) }).getByRole("button", { name: "ฉันเอง" }).click();
+    await page.getByRole("button", { name: "ใช่ ฉันเอง" }).click();
+    if (i === 0) await shot(page, "kham-klai-twenty-cards");
+    const last = page.getByRole("button", { name: /^การ์ดใบที่ \d+$/ }).last();
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    await page.getByRole("button", { name: "จำแล้ว ซ่อนการ์ด" }).click();
+  }
+  await page.getByRole("heading", { name: "ใบ้แล้วโหวต" }).waitFor();
+  const roles = await khamKlaiRoles(page);
+  const count = (r) => Object.values(roles).filter((x) => x === r).length;
+  check(count("good") === 13 && count("bad") === 6 && count("blank") === 1, "20 players deal 13 good, 6 bad and 1 blank (K2)");
+  await khamKlaiStarter(page, "20 players");
+  check(await page.getByRole("button", { name: "ลืมคำ? ดูคำของฉัน" }).isVisible(), "the peek button stays on screen with 20 seats (K26)");
+  await shot(page, "kham-klai-twenty-play");
+  for (const name of names.filter((n) => roles[n] === "bad")) await khamKlaiVote(page, name, "");
+  await khamKlaiResult(page, 20, "ฝ่ายคนดีชนะ", "คนไม่รู้เรื่องรอดจนจบ ชนะด้วย");
+  await page.context().close();
+}
+
+const scenarios = { home, caching, feedback, fullGame, tenPlayers, elimination, languageAndScale, disconnect, fourInARow, fourInARowDraw, localPlay, baiRiang, salabRang, khamKlai, khamKlaiRounds, khamKlaiTwenty };
 for (const [name, run] of Object.entries(scenarios)) {
   if (!only || only === name) await run();
 }

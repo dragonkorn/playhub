@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { Move, Seat, View, Word } from "../../logic/types";
 import { matchesWord } from "../model/guess";
 import { CardPicker } from "../organisms/CardPicker";
+import { ConfirmName } from "../organisms/ConfirmName";
 import { GuessForm } from "../organisms/GuessForm";
 import { Handover } from "../organisms/Handover";
 import { MyCard } from "../organisms/MyCard";
@@ -26,6 +27,8 @@ export function PlayPage({ view, players, send, leave, holding, release }: Props
   /** The name tapped on the handover list, waiting for its confirm (K19). */
   const [claiming, setClaiming] = useState<PlayerId | null>(null);
   const [confirm, setConfirm] = useState<PlayerId | null>(null);
+  /** True while the table picks who looks at their word again (K26). */
+  const [peeking, setPeeking] = useState(false);
   /** The last reveal the table dismissed, so each vote shows once (K20). */
   const [seen, setSeen] = useState<string | null>(null);
 
@@ -61,22 +64,14 @@ export function PlayPage({ view, players, send, leave, holding, release }: Props
           {header(t("deal.title"), detail)}
           <Handover names={names} choose={setClaiming} />
           {claiming && (
-            <Dialog title={t("handover.confirm", { name: nameOf(claiming) })} body={t("handover.confirmBody", { name: nameOf(claiming) })}>
-              <div className="grid grid-cols-2 gap-3">
-                <Button variant="secondary" size="lg" onClick={() => setClaiming(null)}>
-                  {t("handover.no")}
-                </Button>
-                <Button
-                  size="lg"
-                  onClick={() => {
-                    send({ type: "claim", player: claiming });
-                    setClaiming(null);
-                  }}
-                >
-                  {t("handover.yes")}
-                </Button>
-              </div>
-            </Dialog>
+            <ConfirmName
+              name={nameOf(claiming)}
+              no={() => setClaiming(null)}
+              yes={() => {
+                send({ type: "claim", player: claiming });
+                setClaiming(null);
+              }}
+            />
           )}
         </main>
       );
@@ -118,6 +113,43 @@ export function PlayPage({ view, players, send, leave, holding, release }: Props
     );
   }
 
+  // K25: a peeking seat sees only its own card, then hides it to vote again.
+  if (view.phase === "play" && view.peek) {
+    const word = view.peek.word ? t(wordKey(view.peek.word)) : null;
+    return frame(t("play.title"), nameOf(view.peek.player), <MyCard word={word} doneLabel={t("peek.hide")} done={() => send({ type: "unpeek" })} />);
+  }
+
+  if (view.phase === "play" && peeking) {
+    const names = view.seats.filter((s) => !s.out).map((s) => ({ id: s.id, name: nameOf(s.id) }));
+    return (
+      <main className="relative flex h-full flex-col gap-5 overflow-hidden px-10 pt-6 pb-8 tall:px-4 tall:pt-4 tall:pb-6">
+        {header(t("play.title"), t("play.left", { count: left }))}
+        <Handover
+          names={names}
+          choose={setClaiming}
+          title={t("peek.title")}
+          body={t("peek.body")}
+          footer={
+            <Button variant="secondary" size="md" onClick={() => setPeeking(false)} className="mt-auto flex-none">
+              {t("peek.back")}
+            </Button>
+          }
+        />
+        {claiming && (
+          <ConfirmName
+            name={nameOf(claiming)}
+            no={() => setClaiming(null)}
+            yes={() => {
+              send({ type: "peek", player: claiming });
+              setClaiming(null);
+              setPeeking(false);
+            }}
+          />
+        )}
+      </main>
+    );
+  }
+
   const lastSeat = view.seats.find((s) => s.id === view.lastOut);
   const revealKey = view.lastOut ? `${view.lastOut}:${view.guess?.text ?? ""}` : null;
   const showReveal = lastSeat?.role !== undefined && revealKey !== seen;
@@ -126,9 +158,17 @@ export function PlayPage({ view, players, send, leave, holding, release }: Props
     <main className="relative flex h-full flex-col gap-5 overflow-hidden px-10 pt-6 pb-8 tall:px-4 tall:pt-4 tall:pb-6">
       {header(t("play.title"), t("play.left", { count: left }))}
       <p className="text-xl text-muted tall:text-lg">{t("play.body")}</p>
+      {view.starter && (
+        <p data-testid="starter" className="flex-none rounded-xl bg-signal px-4 py-2.5 text-xl font-bold text-ground tall:text-lg">
+          🎤 {t("play.starter", { name: nameOf(view.starter) })}
+        </p>
+      )}
       <div className="mx-auto flex min-h-0 w-full max-w-[640px] flex-col">
         <SeatList seats={view.seats} nameOf={nameOf} wordOf={wordOf} vote={setConfirm} />
       </div>
+      <Button variant="secondary" size="md" onClick={() => setPeeking(true)} className="mx-auto mt-auto w-full max-w-[640px] flex-none">
+        {t("play.peek")}
+      </Button>
       {confirm && (
         <Dialog tone="danger" title={t("confirm.title", { name: nameOf(confirm) })} body={t("confirm.body", { name: nameOf(confirm) })}>
           <div className="grid grid-cols-2 gap-3">

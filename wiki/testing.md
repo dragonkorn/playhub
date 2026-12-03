@@ -17,7 +17,7 @@ Three layers, each catching what the one before can't.
 |---|---|---|
 | Unit | `pnpm test` | Game rules, room rules, local play, placement, playback, sound, translations, atomic layers |
 | Real room | `node scripts/e2e-room.mjs` | HTTP, WebSockets and Durable Object storage on `wrangler dev`, for every game |
-| Real app | `node scripts/e2e-ui.mjs` | Full journeys in headless Chrome, with touch drag, 10 players, a Four in a Row win and draw, local play offline, ใบ้เรียง on phones and an iPad, a สลับร่าง game with a challenge and a private look, and a คำใกล้ game dealt and voted to the end on one phone |
+| Real app | `node scripts/e2e-ui.mjs` | Full journeys in headless Chrome, with touch drag, 10 players, a Four in a Row win and draw, local play offline, ใบ้เรียง on phones and an iPad, a สลับร่าง game with a challenge and a private look, and คำใกล้ dealt and voted to the end on one phone, round after round, with the first-clue banner, a mid-game peek and a table of 20 |
 
 `pnpm test:e2e` runs both real layers. It needs `pnpm build`, then `pnpm dev:server` running. To test a deployment, pass its URL to either script.
 

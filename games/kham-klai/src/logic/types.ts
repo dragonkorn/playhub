@@ -10,7 +10,9 @@ export type Move =
   | { type: "pick"; card: number }
   | { type: "pass" }
   | { type: "out"; player: PlayerId }
-  | { type: "guess"; text: string; correct: boolean };
+  | { type: "guess"; text: string; correct: boolean }
+  | { type: "peek"; player: PlayerId }
+  | { type: "unpeek" };
 
 /** A word as the catalog stores it: pair index and which word of the pair. */
 export interface Word {
@@ -43,6 +45,10 @@ export interface State {
   survived: boolean;
   /** Pairs of the last games on this device, oldest first, this game's last (K3a). */
   recent: number[];
+  /** Who gives the first clue this round (K24). */
+  starter: PlayerId | null;
+  /** The seat looking at their card again during play (K25). */
+  peeking: PlayerId | null;
 }
 
 export interface Seat {
@@ -58,6 +64,9 @@ export type View =
       phase: "play" | "guess" | "finished";
       seats: Seat[];
       lastOut: PlayerId | null;
+      starter: PlayerId | null;
+      /** Only in the peeking seat's own view (K25). */
+      peek: { player: PlayerId; word: Word | null } | null;
       guess: Guess | null;
       goodWord: Word | null;
       badWord: Word | null;

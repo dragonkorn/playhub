@@ -98,7 +98,7 @@ English name Body Swap. A bluffing party game set at a Thai night market. Target
 
 ### 5. คำใกล้ (fifth game)
 
-English name Close Words. A social deduction party game played on one phone passed around the table, with no room and no network. Target devices: phone in portrait, or iPad in landscape. Players: 5 to 10.
+English name Close Words. A social deduction party game played on one phone passed around the table, with no room and no network. Target devices: phone in portrait, or iPad in landscape. Players: 5 to 20.
 
 - Good players share one word, a few bad players get a word close in meaning, and one blank player gets none. Nobody knows their side. 100 word pairs, with none repeated within 10 games.
 - Players take the phone in any order, tap their own name, pick a face-down card, read it, and hide it, so seating can change between games.
