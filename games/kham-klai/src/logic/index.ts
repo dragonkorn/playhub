@@ -115,7 +115,9 @@ function publicView(state: State): View {
     const out = state.out.includes(id);
     if (!out && !finished) return { id, out };
     const role = roleOf(state, id);
-    return role === undefined ? { id, out } : { id, out, role, word: wordOf(state, role) };
+    if (role === undefined) return { id, out };
+    // K18: words stay hidden until the game has a winner.
+    return finished ? { id, out, role, word: wordOf(state, role) } : { id, out, role };
   });
   const showWords = finished || state.phase === "guess";
   return {

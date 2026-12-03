@@ -12,7 +12,7 @@ interface Props {
   vote?: (id: PlayerId) => void;
 }
 
-/** Every seat, with the role and word of those revealed (K18, K20). */
+/** Every seat, with the role of those out, and the word only once the game ends (K18, K20). */
 export function SeatList({ seats, nameOf, wordOf, vote }: Props) {
   const { t } = useTranslation("kham-klai");
   return (
@@ -23,7 +23,7 @@ export function SeatList({ seats, nameOf, wordOf, vote }: Props) {
             size="md"
             name={nameOf(seat.id)}
             dimmed={seat.out}
-            trailing={seat.role ? wordOf(seat) : seat.out ? t("play.isOut") : undefined}
+            trailing={seat.word !== undefined ? wordOf(seat) : seat.out ? t("play.isOut") : undefined}
             action={
               seat.role ? (
                 <RoleTag role={seat.role} label={t(`role.${seat.role}`)} />

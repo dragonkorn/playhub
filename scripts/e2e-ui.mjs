@@ -845,7 +845,10 @@ async function khamKlaiVote(page, name, guess) {
     await page.getByRole("button", { name: "ส่งคำตอบ" }).click();
     await page.getByRole("button", { name: /^(เล่นต่อ|ดูผล)$/ }).first().waitFor();
   }
-  if (await page.getByRole("button", { name: "เล่นต่อ" }).isVisible()) await page.getByRole("button", { name: "เล่นต่อ" }).click();
+  if (await page.getByRole("button", { name: "เล่นต่อ" }).isVisible()) {
+    if (!guess) check(await page.getByText("คำจะเฉลยตอนจบเกม").isVisible(), `voting out ${name} reveals the role but not the word (K18, K20)`);
+    await page.getByRole("button", { name: "เล่นต่อ" }).click();
+  }
 }
 
 /** Checks the final board and result screen, and returns the result heading. */
@@ -890,6 +893,8 @@ async function khamKlaiRounds() {
   const good2 = first.filter((n) => roles2[n] === "good");
   await khamKlaiVote(page, good2[0], "");
   await khamKlaiStarter(page, "game 2 after a vote");
+  const board2 = await page.locator("main").innerText();
+  check(Object.values(words2).every((w) => !w || !board2.includes(w)), "no word shows on the board before the game ends (K18)");
   await khamKlaiVote(page, good2[1], "");
   await khamKlaiResult(page, 5, "ฝ่ายคนร้ายชนะ", "คนไม่รู้เรื่องรอดจนจบ ชนะด้วย");
 

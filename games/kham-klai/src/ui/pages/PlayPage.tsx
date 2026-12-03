@@ -191,7 +191,7 @@ export function PlayPage({ view, players, send, leave, holding, release }: Props
       {!confirm && showReveal && lastSeat?.role && (
         <Dialog
           title={t("reveal.title", { name: nameOf(lastSeat.id), role: t(`role.${lastSeat.role}`) })}
-          body={view.guess && !view.guess.correct ? t("guess.wrong", { text: view.guess.text }) : t("reveal.word", { word: wordOf(lastSeat) })}
+          body={view.guess && !view.guess.correct ? t("guess.wrong", { text: view.guess.text }) : t("reveal.later")}
         >
           <Button onClick={() => setSeen(revealKey)}>{t("reveal.ok")}</Button>
         </Dialog>

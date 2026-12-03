@@ -175,14 +175,16 @@ describe("dealing", () => {
 });
 
 describe("play", () => {
-  it("votes a player out and reveals their role (K9, K18)", () => {
+  it("votes a player out and reveals their role, but not their word (K9, K18)", () => {
     const state = out(fixed(), "p1");
     expect(state.out).toEqual(["p1"]);
     expect(khamKlai.eliminatedPlayers(state)).toEqual(["p1"]);
     expect(khamKlai.activePlayers(state)).toEqual(["p0", "p2", "p3", "p4"]);
     const view = khamKlai.viewFor(state, "p0");
     if (view.phase === "deal") throw new Error("still dealing");
-    expect(view.seats.find((s) => s.id === "p1")).toEqual({ id: "p1", out: true, role: "good", word: { pair: state.pair, word: state.goodWord } });
+    expect(view.seats.find((s) => s.id === "p1")).toEqual({ id: "p1", out: true, role: "good" });
+    expect(view.goodWord).toBeNull();
+    expect(view.badWord).toBeNull();
     expect(view.seats.find((s) => s.id === "p0")).toEqual({ id: "p0", out: false });
     expect(view.lastOut).toBe("p1");
   });
@@ -415,6 +417,8 @@ const KIT: TestKitAdapter<State, Move, Options> = {
     const secrets = hidden.map((p) => `"id":"${p}","out":false,"role"`);
     if (state.phase === "deal" && (viewer !== state.current || state.held[viewer] === undefined)) secrets.push(`"mine":{`);
     if (viewer !== state.peeking) secrets.push(`"peek":{`);
+    // K18: no out seat carries a word until the game ends.
+    for (const role of ["good", "bad", "blank"]) secrets.push(`"role":"${role}","word"`);
     return secrets;
   },
 };

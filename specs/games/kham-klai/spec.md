@@ -71,7 +71,7 @@ Rejection codes: `wrong_phase`, `not_waiting`, `card_taken`, `off_deck`, `not_in
 The phone is shared, so the view decides what everyone looking at the screen may see.
 
 - **K17** While dealing, the view shows which cards are taken, who is still waiting, and who holds the phone. Only the current seat, after their pick, also gets their own card: the word, or that they are the blank player. It never shows a role as good or bad, because players must not know their side. No other seat's card shows to anyone.
-- **K18** During play, the view lists every seat as in or out, and names who starts the round. While a seat peeks, only that seat's view holds its card, as in K17. An out seat shows its role and word. A seat still in shows nothing. After the game ends, every role and both words are shown.
+- **K18** During play, the view lists every seat as in or out, and names who starts the round. While a seat peeks, only that seat's view holds its card, as in K17. An out seat shows its role only, never its word, so a vote never gives the words away. A seat still in shows nothing. Words stay hidden until the game has a winner; then every role and both words are shown. The guess phase alone carries the good word, so the UI can check the guess (K21), and the screen never shows it.
 
 The test kit's secrets for a viewer are every other seat's role while it is still hidden, and any card the viewer is not allowed to see.
 
@@ -80,7 +80,7 @@ The test kit's secrets for a viewer are every other seat's role while it is stil
 Pass-and-play screens, portrait first, on one phone.
 
 - **K19** Between turns, a handover screen lists everyone still waiting: "ส่งเครื่องให้คนถัดไป". Whoever holds the phone taps their own name and confirms "คุณคือ {name} ใช่ไหม", which sends `claim`. A wrong name can still go back with "ไม่ใช่ฉัน" (`cancel`) before a card is picked. Then they pick one face-down card from a grid. Their card shows the word in large type, or "คุณคือคนไม่รู้เรื่อง" with no word. "จำแล้ว" hides the card and sends `pass`, so the next screen is the handover list again.
-- **K20** During play, the screen lists every player. Each player still in has an Out button, which asks to confirm, then reveals that player's role and word. The table plays its own rounds of clues and votes.
+- **K20** During play, the screen lists every player. Each player still in has an Out button, which asks to confirm, then reveals that player's role, and says words are revealed when the game ends. The table plays its own rounds of clues and votes.
 - **K21** When the blank player is voted out, the screen asks them to type the good word. The UI compares the guess to the good word in Thai and English after NFC, trimming, case folding and removing spaces, then shows whether it was right.
 - **K22** At the end the board stays until the table taps See result (`holdsFinish`), showing every role and both words. The result title names the winning side (`resultTitle`, L12), and the line notes when the blank player survived (`resultLine`, L9).
 - **K26** The play screen shows "{name} เริ่มใบ้ แล้ววนต่อกันไป" above the list, and a "ลืมคำ? ดูคำของฉัน" button. It lists the players still in. The player taps their own name and confirms, sees their word or that they have none, and taps to hide it again (K25).
@@ -156,7 +156,7 @@ type View =
 1. Every player count from 5 to 20 deals the K2 roles, one card each, from a shuffled deck. (K2, K4)
 2. Dealing goes in any order: claim, pick, then pass, with a cancel before the pick, and `not_waiting`, `card_taken`, `off_deck` and `wrong_phase` rejections. (K5 to K7)
 3. While dealing, only the current seat sees its own card, never its role, and only after picking. (K17)
-4. Voting out reveals the role and word, and a vote on an out or unknown player is `not_in_game`. (K9, K18)
+4. Voting out reveals the role but no word until the game ends, and a vote on an out or unknown player is `not_in_game`. (K9, K18)
 5. Voting out the blank player waits for a guess. Right wins alone, wrong goes on. (K10, K11)
 6. All bad out is a good win, and good no more than bad is a bad win, with the blank player sharing the win when still in. (K12 to K14)
 7. The game passes the shared test kit. (G4)
