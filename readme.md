@@ -101,7 +101,7 @@ English name Body Swap. A bluffing party game set at a Thai night market. Target
 English name Close Words. A social deduction party game played on one phone passed around the table, with no room and no network. Target devices: phone in portrait, or iPad in landscape. Players: 5 to 10.
 
 - Good players share one word, a few bad players get a word close in meaning, and one blank player gets none. Nobody knows their side.
-- Each player picks a face-down card in turn behind a handover screen, reads it, and hides it.
+- Players take the phone in any order, tap their own name, pick a face-down card, read it, and hide it, so seating can change between games.
 - The table gives clues and votes out loud. The app reveals each voted-out player's role and word.
 - A voted-out blank player can guess the good word to win at once. All bad out is a good win, and bad players matching good ones is a bad win.
 - Adds pass-and-play secrets, a player count picker and local-only games to the platform.

@@ -1,8 +1,9 @@
+import { Button } from "@playhub/ui";
 import { useTranslation } from "react-i18next";
 import { CardBack } from "../atoms/CardBack";
 
 /** Face-down cards for the current seat to pick from (K6, K19). */
-export function CardPicker({ name, taken, pick }: { name: string; taken: readonly boolean[]; pick: (card: number) => void }) {
+export function CardPicker({ name, taken, pick, cancel }: { name: string; taken: readonly boolean[]; pick: (card: number) => void; cancel: () => void }) {
   const { t } = useTranslation("kham-klai");
   return (
     <section className="flex grow flex-col gap-5">
@@ -18,6 +19,10 @@ export function CardPicker({ name, taken, pick }: { name: string; taken: readonl
           />
         ))}
       </div>
+      {/* K5: a wrong name goes back before any card is seen. */}
+      <Button variant="secondary" size="md" onClick={cancel} className="mx-auto mt-auto w-full max-w-[480px]">
+        {t("pick.notMe", { name })}
+      </Button>
     </section>
   );
 }

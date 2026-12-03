@@ -5,6 +5,8 @@ export type Role = "good" | "bad" | "blank";
 export type Side = Role;
 
 export type Move =
+  | { type: "claim"; player: PlayerId }
+  | { type: "cancel" }
   | { type: "pick"; card: number }
   | { type: "pass" }
   | { type: "out"; player: PlayerId }
@@ -31,7 +33,10 @@ export interface State {
   cards: Role[];
   /** Card index held by each seat. */
   held: Record<PlayerId, number>;
+  /** Who holds the phone while dealing, or the blank player while guessing. */
   current: PlayerId | null;
+  /** Seats that have looked at their card and passed. */
+  dealt: PlayerId[];
   out: PlayerId[];
   guess: Guess | null;
   winner: Side | null;
@@ -46,7 +51,7 @@ export interface Seat {
 }
 
 export type View =
-  | { phase: "deal"; current: PlayerId; taken: boolean[]; mine: { card: number; word: Word | null } | null }
+  | { phase: "deal"; current: PlayerId | null; waiting: PlayerId[]; taken: boolean[]; mine: { card: number; word: Word | null } | null }
   | {
       phase: "play" | "guess" | "finished";
       seats: Seat[];

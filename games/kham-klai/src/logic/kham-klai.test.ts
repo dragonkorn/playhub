@@ -19,14 +19,19 @@ const rejection = (state: State, player: string, move: Move) => {
   return result.ok ? null : result.code;
 };
 
-/** Deals every seat the lowest free card, in order. */
+/** One seat claims the phone, picks a card and passes it on. */
+function dealOne(state: State, player: string, card: number): State {
+  const claimed = apply(state, khamKlai.activePlayers(state)[0]!, { type: "claim", player });
+  return apply(apply(claimed, player, { type: "pick", card }), player, { type: "pass" });
+}
+
+/** Deals every seat the lowest free card, in seat order, so seat i holds card i. */
 function dealAll(state: State): State {
   let next = state;
   while (next.phase === "deal") {
-    const player = next.current!;
+    const player = next.order.find((p) => !next.dealt.includes(p))!;
     const taken = new Set(Object.values(next.held));
-    const card = next.cards.findIndex((_, i) => !taken.has(i));
-    next = apply(apply(next, player, { type: "pick", card }), player, { type: "pass" });
+    next = dealOne(next, player, next.cards.findIndex((_, i) => !taken.has(i)));
   }
   return next;
 }
@@ -72,28 +77,50 @@ describe("setup", () => {
 });
 
 describe("dealing", () => {
-  it("starts with the first seat, the only active one (K5)", () => {
+  it("starts with nobody holding the phone and every seat waiting (K5)", () => {
     const state = start();
     expect(state.phase).toBe("deal");
-    expect(khamKlai.activePlayers(state)).toEqual(["p0"]);
+    expect(state.current).toBeNull();
+    expect(khamKlai.activePlayers(state)).toEqual(seats(5));
   });
 
-  it("picks a free card, then passes to the next seat (K6, K7)", () => {
-    let state = apply(start(), "p0", { type: "pick", card: 2 });
-    expect(state.held).toEqual({ p0: 2 });
-    expect(khamKlai.activePlayers(state)).toEqual(["p0"]);
-    state = apply(state, "p0", { type: "pass" });
-    expect(khamKlai.activePlayers(state)).toEqual(["p1"]);
-    expect(rejection(state, "p1", { type: "pick", card: 2 })).toBe("card_taken");
-    expect(rejection(state, "p1", { type: "pick", card: 5 })).toBe("off_deck");
-    expect(rejection(state, "p1", { type: "pass" })).toBe("wrong_phase");
-    state = apply(state, "p1", { type: "pick", card: 0 });
-    expect(rejection(state, "p1", { type: "pick", card: 1 })).toBe("wrong_phase");
+  it("lets any waiting seat claim the phone, then only they are active (K5)", () => {
+    const state = apply(start(), "p0", { type: "claim", player: "p3" });
+    expect(state.current).toBe("p3");
+    expect(khamKlai.activePlayers(state)).toEqual(["p3"]);
+    expect(rejection(state, "p3", { type: "claim", player: "p1" })).toBe("wrong_phase");
+    expect(rejection(start(), "p0", { type: "claim", player: "zz" })).toBe("not_waiting");
   });
 
-  it("begins play after the last seat passes, with every seat active (K7, K8)", () => {
-    const state = dealAll(start());
+  it("hands the phone back with cancel before the pick only (K5)", () => {
+    const claimed = apply(start(), "p0", { type: "claim", player: "p3" });
+    const back = apply(claimed, "p3", { type: "cancel" });
+    expect(back.current).toBeNull();
+    expect(khamKlai.activePlayers(back)).toEqual(seats(5));
+    const picked = apply(claimed, "p3", { type: "pick", card: 0 });
+    expect(rejection(picked, "p3", { type: "cancel" })).toBe("wrong_phase");
+  });
+
+  it("picks a free card, then passes, leaving the seat dealt and the phone free (K6, K7)", () => {
+    let state = apply(apply(start(), "p0", { type: "claim", player: "p2" }), "p2", { type: "pick", card: 2 });
+    expect(state.held).toEqual({ p2: 2 });
+    expect(rejection(state, "p2", { type: "pick", card: 1 })).toBe("wrong_phase");
+    state = apply(state, "p2", { type: "pass" });
+    expect(state.current).toBeNull();
+    expect(state.dealt).toEqual(["p2"]);
+    expect(khamKlai.activePlayers(state)).toEqual(["p0", "p1", "p3", "p4"]);
+    expect(rejection(state, "p0", { type: "claim", player: "p2" })).toBe("not_waiting");
+    state = apply(state, "p0", { type: "claim", player: "p4" });
+    expect(rejection(state, "p4", { type: "pick", card: 2 })).toBe("card_taken");
+    expect(rejection(state, "p4", { type: "pick", card: 5 })).toBe("off_deck");
+    expect(rejection(state, "p4", { type: "pass" })).toBe("wrong_phase");
+  });
+
+  it("begins play after the last waiting seat passes, in any order (K7, K8)", () => {
+    let state = start();
+    for (const [card, player] of ["p4", "p1", "p3", "p0", "p2"].entries()) state = dealOne(state, player, card);
     expect(state.phase).toBe("play");
+    expect(state.held).toEqual({ p4: 0, p1: 1, p3: 2, p0: 3, p2: 4 });
     expect(khamKlai.activePlayers(state)).toEqual(seats(5));
     expect(rejection(state, "p0", { type: "pick", card: 0 })).toBe("wrong_phase");
   });
@@ -194,10 +221,13 @@ describe("winning", () => {
 });
 
 describe("removals (K16)", () => {
-  it("skips a removed seat while dealing", () => {
+  it("takes a removed seat off the waiting list, and frees the phone they held", () => {
     const state = khamKlai.removePlayer(start(), "p0", random);
-    expect(khamKlai.activePlayers(state)).toEqual(["p1"]);
+    expect(khamKlai.activePlayers(state)).toEqual(["p1", "p2", "p3", "p4"]);
     expect(state.out).toEqual(["p0"]);
+    const held = khamKlai.removePlayer(apply(start(), "p0", { type: "claim", player: "p1" }), "p1", random);
+    expect(held.current).toBeNull();
+    expect(khamKlai.activePlayers(held)).toEqual(["p0", "p2", "p3", "p4"]);
   });
 
   it("takes a player out with no guess during play", () => {
@@ -216,14 +246,16 @@ describe("what the screen shows (K17)", () => {
   it("shows only the current seat its own word, after picking, never its role", () => {
     const state = { ...start(), cards: ["good", "bad", "blank", "good", "good"] as Role[] };
     const before = khamKlai.viewFor(state, "p0") as Extract<View, { phase: "deal" }>;
-    expect(before.mine).toBeNull();
-    const picked = apply(state, "p0", { type: "pick", card: 1 });
+    expect(before).toEqual({ phase: "deal", current: null, waiting: seats(5), taken: [false, false, false, false, false], mine: null });
+    const claimed = apply(state, "p0", { type: "claim", player: "p0" });
+    expect((khamKlai.viewFor(claimed, "p0") as Extract<View, { phase: "deal" }>).mine).toBeNull();
+    const picked = apply(claimed, "p0", { type: "pick", card: 1 });
     const mine = khamKlai.viewFor(picked, "p0") as Extract<View, { phase: "deal" }>;
     expect(mine.mine).toEqual({ card: 1, word: { pair: picked.pair, word: 1 - picked.goodWord } });
     expect(mine.taken).toEqual([false, true, false, false, false]);
     expect(JSON.stringify(mine)).not.toMatch(/good|bad|blank/);
     expect((khamKlai.viewFor(picked, "p1") as Extract<View, { phase: "deal" }>).mine).toBeNull();
-    const blank = apply(apply(picked, "p0", { type: "pass" }), "p1", { type: "pick", card: 2 });
+    const blank = apply(apply(apply(picked, "p0", { type: "pass" }), "p1", { type: "claim", player: "p1" }), "p1", { type: "pick", card: 2 });
     expect((khamKlai.viewFor(blank, "p1") as Extract<View, { phase: "deal" }>).mine).toEqual({ card: 2, word: null });
   });
 });
@@ -234,6 +266,10 @@ const KIT: TestKitAdapter<State, Move, Options> = {
   maxMoves: 60,
   randomMove(state, player, rand) {
     if (state.phase === "deal") {
+      if (state.current === null) {
+        const waiting = state.order.filter((p) => !state.dealt.includes(p) && !state.out.includes(p));
+        return { type: "claim", player: waiting[Math.floor(rand() * waiting.length)]! };
+      }
       if (state.held[player] === undefined) {
         const taken = new Set(Object.values(state.held));
         const free = state.cards.map((_, i) => i).filter((i) => !taken.has(i));

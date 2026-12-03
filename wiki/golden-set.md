@@ -61,3 +61,5 @@ Questions for checking wiki accuracy. Answers and evidence come from sources, ne
 | 55 | Does the blank player win when the good side wins? | Yes, if still in the game. A blank player voted out who guessed wrong does not. | `specs/games/kham-klai/spec.md` K13, `games/kham-klai/src/logic/index.ts`, `outcome` |
 | 56 | Can the local play setup change the number of players? | Yes, within the game's range when the range isn't one number, keeping typed names. | `specs/platform/spec.md` O2, `apps/web/src/model/local-game.ts`, `resizeSeats` |
 | 57 | Has คำใกล้ been played by a real group on a real phone? | `UNVERIFIED`. Only headless Chrome so far. | `wiki/testing.md` |
+| 58 | If คำใกล้ players change seats between games, must the names be typed again? | No. Dealing goes in any order: whoever holds the phone taps their own name from the list of those who haven't looked. | `specs/games/kham-klai/spec.md` K5, K23; `games/kham-klai/src/logic/index.ts`, `deal` |
+| 59 | What if someone taps the wrong name on the คำใกล้ handover list? | A confirm asks first, and before a card is picked they can go back with `cancel`. | `specs/games/kham-klai/spec.md` K5, K19 |

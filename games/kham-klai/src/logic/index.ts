@@ -30,14 +30,14 @@ const alive = (state: State) => state.order.filter((p) => !state.out.includes(p)
 const wordOf = (state: State, role: Role | undefined): Word | null =>
   role === "good" ? { pair: state.pair, word: state.goodWord } : role === "bad" ? { pair: state.pair, word: state.goodWord === 0 ? 1 : 0 } : null;
 
-/** The next seat after `from` that is still in the game, or null when none is left to deal (K5, K16). */
-function nextDealer(state: State, from: number): PlayerId | null {
-  for (let i = from + 1; i < state.order.length; i++) {
-    const player = state.order[i] as PlayerId;
-    if (!state.out.includes(player)) return player;
-  }
-  return null;
-}
+/** Seats still to look at their card (K5, K16). */
+const waiting = (state: State) => state.order.filter((p) => !state.dealt.includes(p) && !state.out.includes(p));
+
+/** Who may act while dealing: the seat holding the phone, or anyone waiting when nobody does (K5). */
+const dealers = (state: State) => (state.current ? [state.current] : waiting(state));
+
+/** Ends the deal once nobody is left waiting (K7, K16). */
+const afterDeal = (state: State): State => (waiting(state).length === 0 ? settle({ ...state, current: null }) : state);
 
 /** K12, K13: settles a win after a vote, a wrong guess or a removal. */
 function settle(state: State): State {
@@ -50,17 +50,25 @@ function settle(state: State): State {
   return { ...state, phase: "finished", current: null, winner, survived: blankIn };
 }
 
-function deal(state: State, player: PlayerId, move: Move): MoveResult<State> {
+function deal(state: State, move: Move): MoveResult<State> {
+  if (move.type === "claim") {
+    if (state.current !== null) return { ok: false, code: "wrong_phase" };
+    if (!waiting(state).includes(move.player)) return { ok: false, code: "not_waiting" };
+    return { ok: true, state: { ...state, current: move.player } };
+  }
+  const player = state.current;
+  if (player === null) return { ok: false, code: "wrong_phase" };
+  const picked = state.held[player] !== undefined;
+  if (move.type === "cancel") return picked ? { ok: false, code: "wrong_phase" } : { ok: true, state: { ...state, current: null } };
   if (move.type === "pick") {
-    if (state.held[player] !== undefined) return { ok: false, code: "wrong_phase" };
+    if (picked) return { ok: false, code: "wrong_phase" };
     if (move.card < 0 || move.card >= state.cards.length) return { ok: false, code: "off_deck" };
     if (Object.values(state.held).includes(move.card)) return { ok: false, code: "card_taken" };
     return { ok: true, state: { ...state, held: { ...state.held, [player]: move.card } } };
   }
   if (move.type === "pass") {
-    if (state.held[player] === undefined) return { ok: false, code: "wrong_phase" };
-    const next = nextDealer(state, state.order.indexOf(player));
-    return { ok: true, state: next ? { ...state, current: next } : { ...state, current: null, phase: "play" } };
+    if (!picked) return { ok: false, code: "wrong_phase" };
+    return { ok: true, state: afterDeal({ ...state, current: null, dealt: [...state.dealt, player] }) };
   }
   return { ok: false, code: "wrong_phase" };
 }
@@ -111,6 +119,10 @@ export const khamKlai: GameDefinition<State, Move, View, Options> = {
     if (typeof raw !== "object" || raw === null) return null;
     const move = raw as Record<string, unknown>;
     switch (move.type) {
+      case "claim":
+        return typeof move.player === "string" ? { type: "claim", player: move.player } : null;
+      case "cancel":
+        return { type: "cancel" };
       case "pick":
         return Number.isInteger(move.card) ? { type: "pick", card: move.card as number } : null;
       case "pass":
@@ -131,18 +143,19 @@ export const khamKlai: GameDefinition<State, Move, View, Options> = {
     const pair = Math.floor(random() * PAIR_COUNT);
     const goodWord = random() < 0.5 ? 0 : 1;
     const cards = shuffle(rolesFor(players.length), random);
-    return { phase: "deal", order: [...players], pair, goodWord, cards, held: {}, current: players[0] ?? null, out: [], guess: null, winner: null, survived: false };
+    return { phase: "deal", order: [...players], pair, goodWord, cards, held: {}, current: null, dealt: [], out: [], guess: null, winner: null, survived: false };
   },
 
   applyMove(state, player, move) {
-    if (state.phase === "deal") return player === state.current ? deal(state, player, move) : { ok: false, code: "not_your_turn" };
+    if (state.phase === "deal") return dealers(state).includes(player) ? deal(state, move) : { ok: false, code: "not_your_turn" };
     if (state.phase === "play") return move.type === "out" ? vote(state, move.player) : { ok: false, code: "wrong_phase" };
     if (state.phase === "guess") return move.type === "guess" ? guess(state, move.text, move.correct) : { ok: false, code: "wrong_phase" };
     return { ok: false, code: "wrong_phase" };
   },
 
   activePlayers(state) {
-    if (state.phase === "deal" || state.phase === "guess") return state.current ? [state.current] : [];
+    if (state.phase === "deal") return dealers(state);
+    if (state.phase === "guess") return state.current ? [state.current] : [];
     if (state.phase === "play") return alive(state);
     return [];
   },
@@ -154,13 +167,8 @@ export const khamKlai: GameDefinition<State, Move, View, Options> = {
   removePlayer(state, player) {
     if (state.phase === "finished" || state.out.includes(player) || !state.order.includes(player)) return state;
     const out = [...state.out, player];
-    if (state.phase === "deal") {
-      const without = { ...state, out };
-      // A removed dealer's card stays face down, and nobody holds it (K16).
-      if (state.current !== player) return without;
-      const next = nextDealer(without, state.order.indexOf(player));
-      return next ? { ...without, current: next } : settle({ ...without, current: null });
-    }
+    // K16: off the waiting list, and the phone is free again if they held it.
+    if (state.phase === "deal") return afterDeal({ ...state, out, current: state.current === player ? null : state.current });
     // A removal mid-guess drops the guess, and a removed blank player gets none (K16).
     return settle({ ...state, out, current: null });
   },
@@ -183,6 +191,6 @@ export const khamKlai: GameDefinition<State, Move, View, Options> = {
     const taken = state.cards.map((_, i) => Object.values(state.held).includes(i));
     const card = viewer !== null && viewer === state.current ? state.held[viewer] : undefined;
     const mine = card === undefined ? null : { card, word: wordOf(state, state.cards[card]) };
-    return { phase: "deal", current: state.current ?? "", taken, mine };
+    return { phase: "deal", current: state.current, waiting: waiting(state), taken, mine };
   },
 };

@@ -1,19 +1,30 @@
-import { Button } from "@playhub/ui";
+import { Button, PlayerRow } from "@playhub/ui";
 import { useTranslation } from "react-i18next";
 
-/** The screen before each seat's turn to deal, so the right person holds the phone (K19, O1). */
-export function Handover({ name, onReady }: { name: string; onReady: () => void }) {
+/** Between turns: whoever holds the phone taps their own name, in any order (K5, K19). */
+export function Handover({ names, choose }: { names: readonly { id: string; name: string }[]; choose: (id: string) => void }) {
   const { t } = useTranslation("kham-klai");
   return (
-    <section className="flex grow flex-col items-center justify-center gap-6 text-center">
-      <p className="text-8xl" aria-hidden>
-        📱
-      </p>
-      <h2 className="font-display text-6xl leading-tight font-bold tall:text-4xl">{t("handover.title", { name })}</h2>
-      <p className="text-xl text-muted">{t("handover.body")}</p>
-      <Button onClick={onReady} className="w-full max-w-[480px]">
-        {t("handover.ready", { name })}
-      </Button>
+    <section className="mx-auto flex min-h-0 w-full max-w-[560px] grow flex-col gap-4">
+      <div className="flex flex-col gap-1 text-center">
+        <h2 className="font-display text-5xl leading-tight font-bold tall:text-4xl">{t("handover.title")}</h2>
+        <p className="text-xl text-muted tall:text-lg">{t("handover.body")}</p>
+      </div>
+      <ul className="flex min-h-0 flex-col gap-2 overflow-y-auto">
+        {names.map(({ id, name }) => (
+          <li key={id}>
+            <PlayerRow
+              size="md"
+              name={name}
+              action={
+                <Button size="sm" onClick={() => choose(id)} className="h-10">
+                  {t("handover.me")}
+                </Button>
+              }
+            />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

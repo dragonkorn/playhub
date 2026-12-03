@@ -27,9 +27,9 @@ meta = { id: "kham-klai", minPlayers: 5, maxPlayers: 10, orientations: ["portrai
 
 ## 2. Dealing
 
-- **K5** Players deal in seat order, starting from the first seat. Only the current seat is active.
+- **K5** Players deal in any order, so the phone can go to whoever sits next, however the table is seated. While nobody holds the phone, every seat still waiting to deal is active, and `{ type: "claim", player }` names who holds it. The named seat becomes current and the only active seat. A seat that has dealt, is out or is unknown is rejected with `not_waiting`, and a claim while someone holds the phone with `wrong_phase`. `{ type: "cancel" }` before the current seat picks hands the phone back, for a wrong claim. After the pick it is rejected with `wrong_phase`.
 - **K6** `{ type: "pick", card }` turns over one face-down card for the current seat. A card someone already holds is rejected with `card_taken`, a card outside the deck with `off_deck`, and a second pick with `wrong_phase`.
-- **K7** `{ type: "pass" }` ends the current seat's look and makes the next seat current. It is rejected with `wrong_phase` before the seat has picked. After the last seat passes, play begins.
+- **K7** `{ type: "pass" }` ends the current seat's look, marks them dealt, and leaves nobody holding the phone. It is rejected with `wrong_phase` before the seat has picked. After the last waiting seat passes, play begins.
 
 ## 3. Play
 
@@ -47,17 +47,17 @@ Players give clues and argue out loud. The app takes no part in that and only re
 - **K14** The outcome ranks the winners together first and everyone else together second. The final view says which side won (`winner`: `good`, `bad` or `blank`) and whether the blank player survived (`survived`).
 - **K15** After the game ends, every move is rejected with `wrong_phase`.
 
-Rejection codes: `wrong_phase`, `card_taken`, `off_deck`, `not_in_game`, `invalid_move`.
+Rejection codes: `wrong_phase`, `not_waiting`, `card_taken`, `off_deck`, `not_in_game`, `invalid_move`.
 
 ## 5. Removals
 
-- **K16** `removePlayer` exists for the contract, because local play never removes a seat. A removal while dealing gives the seat no card and skips them. A removal during play takes the player out with no guess, then checks K12. A removal after the end changes nothing.
+- **K16** `removePlayer` exists for the contract, because local play never removes a seat. A removal while dealing takes the seat off the waiting list, and frees the phone if they held it. Their card stays face down, or held if they picked one. A removal during play takes the player out with no guess, then checks K12. A removal after the end changes nothing.
 
 ## 6. What players see
 
 The phone is shared, so the view decides what everyone looking at the screen may see.
 
-- **K17** While dealing, the view shows which cards are taken and whose turn it is. Only the current seat, after their pick, also gets their own card: the word, or that they are the blank player. It never shows a role as good or bad, because players must not know their side. No other seat's card shows to anyone.
+- **K17** While dealing, the view shows which cards are taken, who is still waiting, and who holds the phone. Only the current seat, after their pick, also gets their own card: the word, or that they are the blank player. It never shows a role as good or bad, because players must not know their side. No other seat's card shows to anyone.
 - **K18** During play, the view lists every seat as in or out. An out seat shows its role and word. A seat still in shows nothing. After the game ends, every role and both words are shown.
 
 The test kit's secrets for a viewer are every other seat's role while it is still hidden, and any card the viewer is not allowed to see.
@@ -66,11 +66,11 @@ The test kit's secrets for a viewer are every other seat's role while it is stil
 
 Pass-and-play screens, portrait first, on one phone.
 
-- **K19** A handover screen comes before each seat's turn to deal: "ส่งเครื่องให้ {name}", and a button the named player taps when they hold the phone. Then they pick one face-down card from a grid. Their card shows the word in large type, or "คุณคือคนไม่รู้เรื่อง" with no word. "จำแล้ว" hides the card and sends `pass`, so the next screen is the next handover.
+- **K19** Between turns, a handover screen lists everyone still waiting: "ส่งเครื่องให้คนถัดไป". Whoever holds the phone taps their own name and confirms "คุณคือ {name} ใช่ไหม", which sends `claim`. A wrong name can still go back with "ไม่ใช่ฉัน" (`cancel`) before a card is picked. Then they pick one face-down card from a grid. Their card shows the word in large type, or "คุณคือคนไม่รู้เรื่อง" with no word. "จำแล้ว" hides the card and sends `pass`, so the next screen is the handover list again.
 - **K20** During play, the screen lists every player. Each player still in has an Out button, which asks to confirm, then reveals that player's role and word. The table plays its own rounds of clues and votes.
 - **K21** When the blank player is voted out, the screen asks them to type the good word. The UI compares the guess to the good word in Thai and English after NFC, trimming, case folding and removing spaces, then shows whether it was right.
 - **K22** At the end the board stays until the table taps See result (`holdsFinish`), showing every role and both words. The result title names the winning side (`resultTitle`, L12), and the line notes when the blank player survived (`resultLine`, L9).
-- **K23** Play again keeps the same players and names, and goes straight to dealing (O7).
+- **K23** Play again keeps the same players and names, and goes straight to dealing (O7). Seating can change between games, because the deal order is free (K5).
 
 ## 8. Data
 
@@ -80,6 +80,8 @@ type Role = "good" | "bad" | "blank";
 type Side = "good" | "bad" | "blank";
 
 type Move =
+  | { type: "claim"; player: PlayerId }
+  | { type: "cancel" }
   | { type: "pick"; card: number }
   | { type: "pass" }
   | { type: "out"; player: PlayerId }
@@ -98,7 +100,10 @@ interface State {
   cards: Role[];
   /** Card index held by each seat. */
   held: Record<PlayerId, number>;
+  /** Who holds the phone while dealing, or the blank player while guessing. */
   current: PlayerId | null;
+  /** Seats that have looked at their card and passed. */
+  dealt: PlayerId[];
   out: PlayerId[];
   guess: { text: string; correct: boolean } | null;
   winner: Side | null;
@@ -106,7 +111,7 @@ interface State {
 }
 
 type View =
-  | { phase: "deal"; current: PlayerId; taken: boolean[]; mine: { card: number; word: Word | null } | null }
+  | { phase: "deal"; current: PlayerId | null; waiting: PlayerId[]; taken: boolean[]; mine: { card: number; word: Word | null } | null }
   | {
       phase: "play" | "guess" | "finished";
       seats: { id: PlayerId; out: boolean; role?: Role; word?: Word | null }[];
@@ -123,10 +128,10 @@ type View =
 ## 9. Acceptance criteria
 
 1. Every player count from 5 to 10 deals the K2 roles, one card each, from a shuffled deck. (K2, K4)
-2. Dealing goes in seat order: pick then pass, with `card_taken`, `off_deck` and `wrong_phase` rejections. (K5 to K7)
+2. Dealing goes in any order: claim, pick, then pass, with a cancel before the pick, and `not_waiting`, `card_taken`, `off_deck` and `wrong_phase` rejections. (K5 to K7)
 3. While dealing, only the current seat sees its own card, never its role, and only after picking. (K17)
 4. Voting out reveals the role and word, and a vote on an out or unknown player is `not_in_game`. (K9, K18)
 5. Voting out the blank player waits for a guess. Right wins alone, wrong goes on. (K10, K11)
 6. All bad out is a good win, and good no more than bad is a bad win, with the blank player sharing the win when still in. (K12 to K14)
 7. The game passes the shared test kit. (G4)
-8. In e2e on a phone, five names deal through the handover screens, a vote reveals a role, and the game reaches the result screen. (K19 to K22)
+8. In e2e on a phone, five names deal out of seat order through the handover list, a vote reveals a role, and the game reaches the result screen. (K19 to K22)

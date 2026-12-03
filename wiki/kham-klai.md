@@ -17,7 +17,7 @@ Most players are good and share one word. A few are bad and get a word close in 
 
 ## Flow
 
-1. **Deal:** in seat order, a handover screen names who should hold the phone. That player picks one face-down card, reads their word, and taps to hide it before passing (K5 to K7, K19).
+1. **Deal:** in any order, so seating can change between games. A handover screen lists everyone who hasn't looked yet. Whoever holds the phone taps their own name and confirms, picks one face-down card, reads their word, and taps to hide it before passing to anyone. A wrong name can go back before a card is picked (K5 to K7, K19).
 2. **Play:** the table gives clues and votes out loud. The app lists everyone, and any player still in can be voted out with a confirm. Each vote reveals that player's role and word (K8, K9, K20).
 3. **Guess:** voting out the blank player asks them to type the good word. A right guess wins at once. A wrong one goes on without showing the word (K10, K11, K21).
 4. **End:** all bad players out is a good win. Good players still in no more than bad ones is a bad win. A blank player still in shares either win (K12, K13). The board shows every role and both words, then the result screen names the winning side through `resultTitle` (L12).
@@ -30,4 +30,4 @@ The logic draws a pair index and which word is good, and holds no text (K3). The
 
 ## What the screen shows
 
-The phone is shared, so `viewFor` decides what anyone looking may see. While dealing, only the current seat, after picking, gets their own card. During play, only voted-out seats show a role. All roles show at the end (K17, K18). Saved local state still holds every card. [ADR-0008](../docs/adr/0008-pass-and-play-hidden-information.md) accepts that trade-off.
+The phone is shared, so `viewFor` decides what anyone looking may see. While dealing, only the seat holding the phone, after picking, gets their own card. During play, only voted-out seats show a role. All roles show at the end (K17, K18). Saved local state still holds every card. [ADR-0008](../docs/adr/0008-pass-and-play-hidden-information.md) accepts that trade-off.

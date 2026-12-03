@@ -701,7 +701,7 @@ async function salabRang() {
   for (const p of pages) await p.context().close();
 }
 
-/** คำใกล้ on one phone: local-only home card, player count, pass-and-play dealing, votes to the end (O2, O9, K19 to K23). */
+/** คำใกล้ on one phone: local-only home card, player count, dealing in any order, votes to the end (O2, O9, K5, K19 to K23). */
 async function khamKlai() {
   const page = await device("kham-klai", 20, PHONE);
   await page.goto(base);
@@ -720,19 +720,32 @@ async function khamKlai() {
   for (const [i, name] of names.entries()) await page.locator("input").nth(i).fill(name);
   await page.getByRole("button", { name: "เริ่มเล่น" }).click();
 
+  // K5: the phone goes round however people sit, so deal out of seat order.
+  const order = ["Bee", "มีนา", "ปอ", "Arm", "ต้น"];
+  const claim = async (name) => {
+    await page.getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: "ฉันเอง" }).click();
+    await page.getByRole("button", { name: "ใช่ ฉันเอง" }).click();
+  };
   let blanks = 0;
-  for (const [i, name] of names.entries()) {
-    await page.getByRole("heading", { name: `ส่งเครื่องให้ ${name}` }).waitFor();
+  for (const [i, name] of order.entries()) {
+    await page.getByRole("heading", { name: "ส่งเครื่องให้คนถัดไป" }).waitFor();
+    check((await page.getByRole("button", { name: "ฉันเอง" }).count()) === order.length - i, `the handover lists the ${order.length - i} still waiting`);
     if (i === 0) {
-      await fits(page, "the handover screen");
+      await fits(page, "the handover list");
       await shot(page, "kham-klai-handover");
+      await page.getByRole("listitem").filter({ hasText: "ต้น" }).getByRole("button", { name: "ฉันเอง" }).click();
+      await shot(page, "kham-klai-claim");
+      await page.getByRole("button", { name: "ไม่ใช่", exact: true }).click();
+      await claim("ต้น");
+      await page.getByRole("button", { name: "ไม่ใช่ ต้น ย้อนกลับ" }).click();
+      check((await page.getByRole("button", { name: "ฉันเอง" }).count()) === 5, "a wrong name goes back before a card is picked (K5)");
     }
     if (i === 1) {
       await page.reload();
-      await page.getByRole("heading", { name: `ส่งเครื่องให้ ${name}` }).waitFor();
-      check(true, "a reload mid-deal resumes at the same seat's handover");
+      await page.getByRole("heading", { name: "ส่งเครื่องให้คนถัดไป" }).waitFor();
+      check((await page.getByRole("button", { name: "ฉันเอง" }).count()) === 4, "a reload mid-deal keeps who has already looked");
     }
-    await page.getByRole("button", { name: `ฉันคือ ${name}` }).click();
+    await claim(name);
     if (i === 0) await shot(page, "kham-klai-pick");
     await page.getByRole("button", { name: /^การ์ดใบที่ \d+$/ }).first().click();
     await page.getByTestId("word").waitFor();
@@ -773,8 +786,8 @@ async function khamKlai() {
   await fits(page, "the คำใกล้ result");
   await shot(page, "kham-klai-result");
   await page.getByRole("button", { name: "เล่นอีกครั้ง" }).click();
-  await page.getByRole("heading", { name: `ส่งเครื่องให้ ${names[0]}` }).waitFor();
-  check(true, "play again deals straight away with the same names (K23)");
+  await page.getByRole("heading", { name: "ส่งเครื่องให้คนถัดไป" }).waitFor();
+  check((await page.getByRole("button", { name: "ฉันเอง" }).count()) === 5, "play again deals straight away with the same names (K23)");
   await page.context().close();
 }
 

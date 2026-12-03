@@ -23,8 +23,8 @@ const wordKey = (word: Word) => `word.${word.pair}.${word.word}`;
 
 export function PlayPage({ view, players, send, leave, holding, release }: Props) {
   const { t } = useTranslation("kham-klai");
-  /** The seat who said they hold the phone (K19). */
-  const [ready, setReady] = useState<PlayerId | null>(null);
+  /** The name tapped on the handover list, waiting for its confirm (K19). */
+  const [claiming, setClaiming] = useState<PlayerId | null>(null);
   const [confirm, setConfirm] = useState<PlayerId | null>(null);
   /** The last reveal the table dismissed, so each vote shows once (K20). */
   const [seen, setSeen] = useState<string | null>(null);
@@ -52,10 +52,41 @@ export function PlayPage({ view, players, send, leave, holding, release }: Props
   );
 
   if (view.phase === "deal") {
-    const number = players.findIndex((p) => p.id === view.current) + 1;
-    const detail = t("deal.progress", { number, count: players.length });
-    if (ready !== view.current) return frame(t("deal.title"), detail, <Handover name={nameOf(view.current)} onReady={() => setReady(view.current)} />);
-    if (!view.mine) return frame(t("deal.title"), detail, <CardPicker name={nameOf(view.current)} taken={view.taken} pick={(card) => send({ type: "pick", card })} />);
+    const detail = t("deal.progress", { done: players.length - view.waiting.length, count: players.length });
+    const current = view.current;
+    if (current === null) {
+      const names = view.waiting.map((id) => ({ id, name: nameOf(id) }));
+      return (
+        <main className="relative flex h-full flex-col gap-5 overflow-hidden px-10 pt-6 pb-8 tall:px-4 tall:pt-4 tall:pb-6">
+          {header(t("deal.title"), detail)}
+          <Handover names={names} choose={setClaiming} />
+          {claiming && (
+            <Dialog title={t("handover.confirm", { name: nameOf(claiming) })} body={t("handover.confirmBody", { name: nameOf(claiming) })}>
+              <div className="grid grid-cols-2 gap-3">
+                <Button variant="secondary" size="lg" onClick={() => setClaiming(null)}>
+                  {t("handover.no")}
+                </Button>
+                <Button
+                  size="lg"
+                  onClick={() => {
+                    send({ type: "claim", player: claiming });
+                    setClaiming(null);
+                  }}
+                >
+                  {t("handover.yes")}
+                </Button>
+              </div>
+            </Dialog>
+          )}
+        </main>
+      );
+    }
+    if (!view.mine)
+      return frame(
+        t("deal.title"),
+        detail,
+        <CardPicker name={nameOf(current)} taken={view.taken} pick={(card) => send({ type: "pick", card })} cancel={() => send({ type: "cancel" })} />,
+      );
     return frame(t("deal.title"), detail, <MyCard word={view.mine.word ? t(wordKey(view.mine.word)) : null} done={() => send({ type: "pass" })} />);
   }
 
