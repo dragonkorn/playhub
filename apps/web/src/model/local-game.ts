@@ -10,6 +10,8 @@ export interface LocalRecord {
   names: string[];
   state: unknown;
   version: number;
+  /** The options this game started with (O11). Missing in games saved before options were kept. */
+  options?: unknown;
 }
 
 const seatId = (index: number): PlayerId => `local-${index + 1}`;
@@ -30,10 +32,13 @@ export function resizeSeats(range: { minPlayers: number; maxPlayers: number }, n
   return Array.from({ length: seats }, (_, i) => names[i] ?? "");
 }
 
-/** Starts a local game, handing it the previous game's state on this device (O10). */
-export function startLocal(game: Game, gameId: string, names: readonly string[], random: () => number, version = 0, previous?: unknown): LocalRecord {
+/** Options read back from storage, through the game's own check, else its defaults (O11). */
+export const localOptions = (game: Game, raw: unknown): unknown => game.parseOptions(raw) ?? game.defaultOptions;
+
+/** Starts a local game with the chosen options, handing it the previous game's state on this device (O10, O11). */
+export function startLocal(game: Game, gameId: string, names: readonly string[], random: () => number, version = 0, previous?: unknown, options: unknown = game.defaultOptions): LocalRecord {
   const players = names.map((_, i) => seatId(i));
-  return { gameId, names: [...names], state: game.setup({ players, options: game.defaultOptions, random, previous }), version };
+  return { gameId, names: [...names], state: game.setup({ players, options, random, previous }), version, options };
 }
 
 /** Plays a move as the active seat (O4). */
@@ -49,7 +54,7 @@ export function moveLocal(game: Game, record: LocalRecord, raw: unknown, random:
 }
 
 export const playAgainLocal = (game: Game, record: LocalRecord, random: () => number) =>
-  startLocal(game, record.gameId, record.names, random, record.version + 1, record.state);
+  startLocal(game, record.gameId, record.names, random, record.version + 1, record.state, localOptions(game, record.options));
 
 /** The same snapshot shape as online play, so the result screen is shared (O7). */
 export function snapshotOf(game: Game, record: LocalRecord): RoomSnapshot {
@@ -69,7 +74,7 @@ export function snapshotOf(game: Game, record: LocalRecord): RoomSnapshot {
       status: eliminated.includes(seatId(i)) ? "eliminated" : "seated",
       graceExpired: false,
     })),
-    options: game.defaultOptions,
+    options: record.options ?? game.defaultOptions,
     activePlayers: active,
     view: game.viewFor(record.state, active[0] ?? null),
     ranking: outcome.done ? outcome.ranking : null,

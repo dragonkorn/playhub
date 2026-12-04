@@ -2,7 +2,8 @@ import { fourInARow } from "@playhub/game-four-in-a-row/logic";
 import type { GameDefinition } from "@playhub/game-contract";
 import { seededRandom } from "@playhub/game-contract/testing";
 import { describe, expect, it } from "vitest";
-import { LOCAL_HOST, checkNames, moveLocal, playAgainLocal, resizeSeats, snapshotOf, startLocal } from "./local-game";
+import { khamKlai } from "@playhub/game-kham-klai/logic";
+import { LOCAL_HOST, checkNames, localOptions, moveLocal, playAgainLocal, resizeSeats, snapshotOf, startLocal } from "./local-game";
 
 const game = fourInARow as unknown as GameDefinition<unknown, unknown, unknown, unknown>;
 const random = seededRandom(3);
@@ -127,3 +128,32 @@ describe("previous game (O10)", () => {
   });
 });
 
+describe("local options (O11)", () => {
+  const kham = khamKlai as unknown as GameDefinition<unknown, unknown, unknown, unknown>;
+  const names = ["มีนา", "Arm", "ต้น", "Bee", "ปอ"];
+
+  it("starts with the chosen options, shows them in the snapshot, and keeps them on play again", () => {
+    const first = startLocal(kham, "kham-klai", names, random, 0, undefined, { blank: false });
+    expect(first.options).toEqual({ blank: false });
+    expect((first.state as { cards: string[] }).cards).not.toContain("blank");
+    expect(snapshotOf(kham, first).options).toEqual({ blank: false });
+    const again = playAgainLocal(kham, first, random);
+    expect(again.options).toEqual({ blank: false });
+    expect((again.state as { cards: string[] }).cards).not.toContain("blank");
+  });
+
+  it("falls back to the game's defaults when no options are given", () => {
+    expect(startLocal(kham, "kham-klai", names, random).options).toEqual({ blank: true });
+  });
+
+  it("reads remembered options through parseOptions, falling back to the defaults", () => {
+    expect(localOptions(kham, { blank: false })).toEqual({ blank: false });
+    expect(localOptions(kham, { blank: "x" })).toEqual({ blank: true });
+    expect(localOptions(kham, null)).toEqual({ blank: true });
+  });
+
+  it("plays again with the defaults for a game saved before options were kept", () => {
+    const { options: _, ...old } = startLocal(kham, "kham-klai", names, random);
+    expect(playAgainLocal(kham, old as never, random).options).toEqual({ blank: true });
+  });
+});

@@ -3,7 +3,7 @@ import { Button, Field, FormLayout, TextInput, Toast } from "@playhub/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { games, localGames } from "../games";
-import { LOCAL_HOST, checkNames, deviceRandom, moveLocal, playAgainLocal, resizeSeats, snapshotOf, startLocal, type LocalRecord } from "../model/local-game";
+import { LOCAL_HOST, checkNames, deviceRandom, localOptions, moveLocal, playAgainLocal, resizeSeats, snapshotOf, startLocal, type LocalRecord } from "../model/local-game";
 import { BOTH } from "../model/frame";
 import { clampName } from "../model/name";
 import { navigate } from "../model/router";
@@ -21,6 +21,8 @@ export function LocalPage({ gameId }: { gameId: string }) {
     return saved?.gameId === gameId ? saved : null;
   });
   const [names, setNames] = useState<string[]>(() => (game ? resizeSeats(game.meta, [], game.meta.minPlayers) : []));
+  // O11: setup starts from the options last chosen on this device.
+  const [options, setOptions] = useState<unknown>(() => (game ? localOptions(game, sessions.lastLocalOptions(gameId)) : null));
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [boards, setBoards] = useState(false);
@@ -71,8 +73,12 @@ export function LocalPage({ gameId }: { gameId: string }) {
     const start = () => {
       const checked = checkNames(game, names);
       if (!checked.ok) return setError(checked.code);
-      save(startLocal(game, gameId, checked.names, deviceRandom, 0, sessions.lastLocalState(gameId)));
+      const refused = game.startError?.(options, checked.names.length);
+      if (refused) return setError(refused);
+      sessions.saveLastLocalOptions(gameId, options);
+      save(startLocal(game, gameId, checked.names, deviceRandom, 0, sessions.lastLocalState(gameId), options));
     };
+    const OptionsPanel = ui.OptionsPanel;
     return (
       <FormLayout
         title={t("local.title")}
@@ -113,15 +119,16 @@ export function LocalPage({ gameId }: { gameId: string }) {
             </div>
           </div>
         )}
-        {/* O2: up to 10 names scroll, so Start stays on screen. */}
-        <div className={`-mx-1 grid max-h-[360px] gap-x-4 gap-y-3 overflow-y-auto px-1 tall:max-h-[400px] tall:grid-cols-1 ${names.length > 4 ? "grid-cols-2" : "grid-cols-1"}`}>
+        {OptionsPanel && <OptionsPanel options={options} editable change={setOptions} playerCount={names.length} />}
+        {/* O2: names scroll, so Start stays on screen, with less room when the game shows options (O11). */}
+        <div className={`-mx-1 grid gap-x-4 gap-y-3 overflow-y-auto px-1 tall:grid-cols-1 ${OptionsPanel ? "max-h-[200px] tall:max-h-[290px]" : "max-h-[360px] tall:max-h-[400px]"} ${names.length > 4 ? "grid-cols-2" : "grid-cols-1"}`}>
           {names.map((name, i) => (
             <Field key={i} label={t("local.player", { number: i + 1 })}>
               <TextInput value={name} onChange={(e) => setNames(names.map((n, j) => (j === i ? clampName(e.target.value) : n)))} />
             </Field>
           ))}
         </div>
-        {error && <p className="text-center text-lg text-hit">{t(`error.${error}`)}</p>}
+        {error && <p className="text-center text-lg text-hit">{t(`error.${error}`, { ns: gameId, defaultValue: t(`error.${error}`) })}</p>}
         <Button onClick={start}>{t("local.start")}</Button>
       </FormLayout>
     );

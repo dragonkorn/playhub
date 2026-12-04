@@ -714,7 +714,7 @@ async function khamKlai() {
   check((await page.locator("input").count()) === 6, "more players adds a name field (O2)");
   await page.getByRole("button", { name: "ลดผู้เล่น" }).click();
   check((await page.getByRole("button", { name: "ลดผู้เล่น" }).isDisabled()), "the count can't go below the minimum (O2)");
-  await fits(page, "the คำใกล้ setup screen");
+  await khamKlaiSetupFits(page, "the คำใกล้ setup screen");
   await shot(page, "kham-klai-setup");
   const names = ["มีนา", "Arm", "ต้น", "Bee", "ปอ"];
   for (const [i, name] of names.entries()) await page.locator("input").nth(i).fill(name);
@@ -978,7 +978,64 @@ async function khamKlaiTwenty() {
   await page.context().close();
 }
 
-const scenarios = { home, caching, feedback, fullGame, tenPlayers, elimination, languageAndScale, disconnect, fourInARow, fourInARowDraw, localPlay, baiRiang, salabRang, khamKlai, khamKlaiRounds, khamKlaiTwenty };
+/** The mode choices and Start sit on screen; scrolled names may not (O2, O11). */
+async function khamKlaiSetupFits(page, label) {
+  const size = page.viewportSize();
+  for (const name of [/^มีคนไม่รู้เรื่อง/, /^ไม่มีคนไม่รู้เรื่อง/, "เริ่มเล่น"]) {
+    const box = await page.getByRole("button", { name }).boundingBox();
+    check(box && box.y >= 0 && box.y + box.height <= size.height, `${label}: ${name} is on screen`);
+  }
+}
+
+/** K1, K28, O11: the no-blank mode is chosen on setup, kept on play again, and remembered after leaving. */
+async function khamKlaiNoBlank() {
+  const page = await device("kham-klai-no-blank", 20, PHONE);
+  await page.goto(`${base}/local/kham-klai`);
+  const withBlank = page.getByRole("button", { name: /^มีคนไม่รู้เรื่อง/ });
+  const noBlank = page.getByRole("button", { name: /^ไม่มีคนไม่รู้เรื่อง/ });
+  check((await withBlank.getAttribute("aria-pressed")) === "true", "setup starts with the blank player on (K1)");
+  await noBlank.click();
+  check((await noBlank.getAttribute("aria-pressed")) === "true", "the no-blank mode can be chosen on setup (O11)");
+  await shot(page, "kham-klai-modes");
+  await khamKlaiSetupFits(page, "phone setup");
+  const names = ["มีนา", "Arm", "ต้น", "Bee", "ปอ"];
+  for (const [i, name] of names.entries()) await page.locator("input").nth(i).fill(name);
+  await page.getByRole("button", { name: "เริ่มเล่น" }).click();
+
+  // Game 1: everyone gets a word, and voting out the bad player is a good win with no survivor line.
+  const words1 = await khamKlaiDeal(page, names);
+  check(Object.values(words1).every((w) => w !== ""), "every player gets a word with no blank player (K2)");
+  check(await page.getByTestId("mode").isVisible(), "the play screen says there is no clueless player (K28)");
+  await shot(page, "kham-klai-no-blank-play");
+  const roles1 = await khamKlaiRoles(page);
+  check(Object.values(roles1).filter((r) => r === "good").length === 4 && Object.values(roles1).filter((r) => r === "bad").length === 1, "5 players deal 4 good and 1 bad (K2)");
+  await khamKlaiStarter(page, "no-blank game 1");
+  for (const name of names.filter((n) => roles1[n] === "bad")) await khamKlaiVote(page, name, "");
+  await khamKlaiResult(page, 5, "ฝ่ายคนดีชนะ", null);
+
+  // Game 2: play again keeps the mode; voting out good players gives the bad side the win.
+  await page.getByRole("button", { name: "เล่นอีกครั้ง" }).click();
+  const words2 = await khamKlaiDeal(page, [...names].reverse());
+  check(Object.values(words2).every((w) => w !== ""), "play again keeps the no-blank mode (O11)");
+  const roles2 = await khamKlaiRoles(page);
+  for (const name of names.filter((n) => roles2[n] === "good").slice(0, 3)) await khamKlaiVote(page, name, "");
+  await khamKlaiResult(page, 5, "ฝ่ายคนร้ายชนะ", null);
+
+  // Leaving and coming back starts setup from the mode last chosen.
+  await page.getByRole("button", { name: "กลับไปหน้าเกม" }).click();
+  await page.waitForURL(`${base}/`);
+  await page.goto(`${base}/local/kham-klai`);
+  check((await page.getByRole("button", { name: /^ไม่มีคนไม่รู้เรื่อง/ }).getAttribute("aria-pressed")) === "true", "the next setup remembers the no-blank mode (O11)");
+  await page.context().close();
+  const ipad = await device("kham-klai-modes-ipad");
+  await ipad.goto(`${base}/local/kham-klai`);
+  for (let i = 5; i < 10; i++) await ipad.getByRole("button", { name: "เพิ่มผู้เล่น" }).click();
+  await shot(ipad, "kham-klai-modes-ipad");
+  await khamKlaiSetupFits(ipad, "iPad setup with 10 names");
+  await ipad.context().close();
+}
+
+const scenarios = { home, caching, feedback, fullGame, tenPlayers, elimination, languageAndScale, disconnect, fourInARow, fourInARowDraw, localPlay, baiRiang, salabRang, khamKlai, khamKlaiRounds, khamKlaiTwenty, khamKlaiNoBlank };
 for (const [name, run] of Object.entries(scenarios)) {
   if (!only || only === name) await run();
 }

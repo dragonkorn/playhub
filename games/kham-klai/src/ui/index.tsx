@@ -2,6 +2,7 @@ import type { GameUi } from "@playhub/game-contract";
 import { meta } from "../logic/meta";
 import type { Move, Options, View } from "../logic/types";
 import { messages } from "./messages";
+import { OptionsPanel } from "./organisms/OptionsPanel";
 import { PlayPage } from "./pages/PlayPage";
 
 type BoardProps = Parameters<GameUi<View, Move, Options>["Board"]>[0];
@@ -16,6 +17,7 @@ export const khamKlaiUi: GameUi<View, Move, Options> = {
   meta,
   Board,
   messages,
+  OptionsPanel,
   holdsFinish: true,
   // L12: the winning side names the result.
   resultTitle: (view) => ({ code: `result.${finalOf(view)?.winner ?? "good"}` }),

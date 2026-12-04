@@ -10,8 +10,8 @@ Status: accepted. Covers the rules, data and screens of คำใกล้ (Engl
 meta = { id: "kham-klai", minPlayers: 5, maxPlayers: 20, orientations: ["portrait", "landscape"], localPlay: true, localOnly: true };
 ```
 
-- **K1** The game has no options. `parseOptions` accepts any object and returns `{}`.
-- **K2** There are three roles. `good` players get the good word, `bad` players get the bad word, and exactly one `blank` player gets no word. Good players always outnumber bad ones by at least 2, so one wrong vote never ends the game, and the margin grows with the table. The count by players:
+- **K1** One option, `blank`: whether the deal includes the blank player. It defaults to `true`. `parseOptions` accepts an object whose `blank` is a boolean or missing (then `true`), and refuses anything else. Local setup shows it as two choices: "มีคนไม่รู้เรื่อง" and "ไม่มีคนไม่รู้เรื่อง" (O11).
+- **K2** There are three roles. `good` players get the good word, `bad` players get the bad word, and exactly one `blank` player gets no word. Good players always outnumber bad ones by at least 2, so one wrong vote never ends the game, and the margin grows with the table. With `blank: false`, the bad count stays the same and the blank seat becomes one more good player, so the margin grows by 1. Both modes take 5 to 20 players. The count by players, with the blank player:
 
   | Players | good | bad | blank | margin |
   |---|---|---|---|---|
@@ -47,7 +47,7 @@ meta = { id: "kham-klai", minPlayers: 5, maxPlayers: 20, orientations: ["portrai
 Players give clues and argue out loud. The app names who starts each round, records the vote, and lets a player look at their word again.
 
 - **K8** During play every seat still in the game is active, because anyone may tap the button on the shared phone.
-- **K24** Each round, `random` draws who gives the first clue, from the seats still in the game, never the blank player. The rest go around the table, or however the table likes. A round starts when play begins, after each vote that doesn't end the game or wait for a guess, and after a wrong guess.
+- **K24** Each round, `random` draws who gives the first clue, from the seats still in the game, never the blank player (with no blank player, from all of them). The rest go around the table, or however the table likes. A round starts when play begins, after each vote that doesn't end the game or wait for a guess, and after a wrong guess.
 - **K25** `{ type: "peek", player }` lets a seat still in the game look at their own card again. That seat becomes the only active one until `{ type: "unpeek" }`. While someone peeks, `out` and another `peek` are rejected with `wrong_phase`. A seat that is out or unknown is rejected with `not_in_game`.
 - **K9** `{ type: "out", player }` removes a voted-out player and reveals their role, with their word. A player who is unknown or already out is rejected with `not_in_game`.
 - **K10** When the player voted out is the blank player, the game waits for a guess. The blank player is then the only active seat, and `out` is rejected with `wrong_phase`.
@@ -85,12 +85,13 @@ Pass-and-play screens, portrait first, on one phone.
 - **K22** At the end the board stays until the table taps See result (`holdsFinish`), showing every role and both words. The result title names the winning side (`resultTitle`, L12), and the line notes when the blank player survived (`resultLine`, L9).
 - **K26** The play screen shows "{name} เริ่มใบ้ แล้ววนต่อกันไป" above the list, and a "ลืมคำ? ดูคำของฉัน" button. It lists the players still in. The player taps their own name and confirms, sees their word or that they have none, and taps to hide it again (K25).
 - **K27** Every screen works from 5 to 20 players on a phone and an iPad. Lists of names scroll, and the card grid grows more columns as the deck grows, so main buttons stay on screen.
+- **K28** The play screen shows which mode is on: "ไม่มีคนไม่รู้เรื่อง" when `blank` is false, so the table knows nobody is wordless.
 - **K23** Play again keeps the same players and names, and goes straight to dealing (O7). Seating can change between games, because the deal order is free (K5).
 
 ## 8. Data
 
 ```ts
-type Options = Record<string, never>;
+interface Options { blank: boolean }
 type Role = "good" | "bad" | "blank";
 type Side = "good" | "bad" | "blank";
 
@@ -129,6 +130,7 @@ interface State {
   recent: number[];
   /** Who gives the first clue this round (K24). */
   starter: PlayerId | null;
+  blank: boolean; // K1: whether this deal has a blank player
   /** The seat looking at their card again during play (K25). */
   peeking: PlayerId | null;
 }
@@ -140,6 +142,7 @@ type View =
       seats: { id: PlayerId; out: boolean; role?: Role; word?: Word | null }[];
       lastOut: PlayerId | null;
       starter: PlayerId | null;
+      blank: boolean; // K28
       /** Only in the peeking seat's own view (K25). */
       peek: { player: PlayerId; word: Word | null } | null;
       guess: { text: string; correct: boolean } | null;
@@ -164,3 +167,5 @@ type View =
 9. Each round's first clue never goes to the blank player, and the starter is redrawn each round. (K24)
 10. A peek shows only the peeking seat its word, and blocks votes until it ends. (K25)
 11. In e2e, 20 players deal, peek and vote to the end on a phone, with main buttons on screen. (K26, K27)
+12. With `blank: false`, every count from 5 to 20 deals the K2 bad count and no blank card, no vote waits for a guess, and no result says the blank player survived. (K1, K2)
+13. In e2e, the no-blank mode is chosen on setup, deals no "ไม่มีคำ" card, plays to the end, and play again keeps the mode. (K1, K28, O11)

@@ -327,6 +327,7 @@ Two or more people can play one game on one device, with no room and no network 
 - **O8** Registering a local-play game takes one more line in `apps/web`, which maps the game id to its `logic`.
 - **O9** A game can set `meta.localOnly: true` to offer local play only. Its home card hides the name field, Create and Join, and shows Play on this device as the main button. The server does not register it, so a room can't be created for it.
 - **O10** Local play hands a game the state of the previous game it played on this device, as `previous` in `setup`, so a game can avoid repeating itself. Play again passes the game just finished. Leaving keeps that game's state on the device, by game id, for the next local start. The game must treat `previous` as untrusted, because it comes from storage.
+- **O11** A local-play game with an `OptionsPanel` shows it on the local setup screen, above the names, with the chosen player count as `playerCount`. The chosen options go to `setup`, are kept in the saved local game, and stay the same on play again. They are also kept on the device by game id, and the next local setup starts from them after `parseOptions`, falling back to `defaultOptions`. Start is refused with the game's message when `startError` returns a code (L11).
 
 ## 14. Acceptance criteria
 
@@ -366,5 +367,6 @@ Unless noted, these run in Vitest against `engine.ts` with the in-memory reposit
 30. A local-only game offers no Create or Join on the home page, and the server refuses a room for it. (O9)
 31. A game's `resultTitle` replaces the result title. (L12)
 32. Play again, and a new local start after leaving, hand the game its previous state. (O10)
+33. Local setup shows the game's options, starts with them, keeps them on play again, and remembers them for the next setup. (O11)
 
 `pnpm test:e2e` covers real sockets, Durable Object storage and alarms, and the app in headless Chrome. Run it against a local server for UI or protocol changes.

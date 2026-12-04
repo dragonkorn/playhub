@@ -158,6 +158,11 @@ export function PlayPage({ view, players, send, leave, holding, release }: Props
     <main className="relative flex h-full flex-col gap-5 overflow-hidden px-10 pt-6 pb-8 tall:px-4 tall:pt-4 tall:pb-6">
       {header(t("play.title"), t("play.left", { count: left }))}
       <p className="text-xl text-muted tall:text-lg">{t("play.body")}</p>
+      {!view.blank && (
+        <p data-testid="mode" className="flex-none text-lg font-bold text-online tall:text-base">
+          {t("play.noBlank")}
+        </p>
+      )}
       {view.starter && (
         <p data-testid="starter" className="flex-none rounded-xl bg-signal px-4 py-2.5 text-xl font-bold text-ground tall:text-lg">
           🎤 {t("play.starter", { name: nameOf(view.starter) })}

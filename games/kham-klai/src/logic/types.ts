@@ -1,6 +1,9 @@
 import type { PlayerId } from "@playhub/game-contract";
 
-export type Options = Record<string, never>;
+/** K1: whether the deal includes the blank player. */
+export interface Options {
+  blank: boolean;
+}
 export type Role = "good" | "bad" | "blank";
 export type Side = Role;
 
@@ -47,6 +50,8 @@ export interface State {
   recent: number[];
   /** Who gives the first clue this round (K24). */
   starter: PlayerId | null;
+  /** Whether this deal has a blank player (K1). */
+  blank: boolean;
   /** The seat looking at their card again during play (K25). */
   peeking: PlayerId | null;
 }
@@ -65,6 +70,8 @@ export type View =
       seats: Seat[];
       lastOut: PlayerId | null;
       starter: PlayerId | null;
+      /** Whether this deal has a blank player (K28). */
+      blank: boolean;
       /** Only in the peeking seat's own view (K25). */
       peek: { player: PlayerId; word: Word | null } | null;
       guess: Guess | null;

@@ -27,4 +27,6 @@ Normally the web app never imports a game's `logic` (G3), so secrets stay on the
 
 There is no lobby, room code, host or disconnect handling. Play again restarts with the same names (O7). Play again, and a new start after leaving, hand the game its previous state as `previous`, so a game such as [คำใกล้](kham-klai.md) can avoid repeating itself. Leaving keeps that state by game id in `SessionRepository` (O10).
 
+A game with an `OptionsPanel` shows it on the setup screen, above the names. The chosen options go to `setup`, are saved in the local game so play again keeps them, and are remembered by game id for the next setup, read back through `parseOptions` (O11, `localOptions` in `apps/web/src/model/local-game.ts`). The names list scrolls in less room then, so Start stays on screen.
+
 Screen: `apps/web/src/pages/LocalPage.tsx`, at `/local/<gameId>`.

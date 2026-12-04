@@ -15,6 +15,8 @@ A social deduction party game for 5 to 20 players (English: Close Words), played
 
 Most players are good and share one word. A few are bad and get a word close in meaning, such as บันไดเลื่อน and ลิฟต์. One blank player gets no word. Nobody is told whether they are good or bad, only their word (K2, K17). The counts by player number are in K2 and in `rolesFor` in `games/kham-klai/src/logic/index.ts`; good always stays at least 2 ahead of bad, so one wrong vote never ends the game (6 players deal only 1 bad).
 
+The setup screen offers two modes (K1): with the blank player (default) or without. Without, the bad count is the same and the blank seat becomes one more good player, so there is no guess and no survivor line; the play screen says "ตานี้ไม่มีคนไม่รู้เรื่อง" (K28). Play again keeps the mode, and the next setup remembers it (O11).
+
 ## Flow
 
 1. **Deal:** in any order, so seating can change between games. A handover screen lists everyone who hasn't looked yet. Whoever holds the phone taps their own name and confirms, picks one face-down card, reads their word, and taps to hide it before passing to anyone. A wrong name can go back before a card is picked (K5 to K7, K19).
