@@ -11,6 +11,7 @@ meta = { id: "kham-klai", minPlayers: 5, maxPlayers: 20, orientations: ["portrai
 ```
 
 - **K1** One option, `blank`: whether the deal includes the blank player. It defaults to `true`. `parseOptions` accepts an object whose `blank` is a boolean or missing (then `true`), and refuses anything else. Local setup shows it as two choices: "มีคนไม่รู้เรื่อง" and "ไม่มีคนไม่รู้เรื่อง" (O11).
+- **K1a** A second option, `bad`: how many bad players, or `null` for the K2 count. It defaults to `null`. `parseOptions` accepts `bad` as `null`, missing (then `null`) or a whole number of at least 1, and refuses anything else. Good players must outnumber bad ones, so the most bad players is `floor((n - 1) / 2)`, where `n` is the players who get a word (all players, less 1 with a blank player). Setup clamps `bad` to 1 up to that most, so a count chosen for a bigger table still deals a legal game. Local setup shows the count with − and + buttons, starting at the K2 count, and notes that count as recommended. Choosing the K2 count stores `null`, so it keeps following the table as the player count changes.
 - **K2** There are three roles. `good` players get the good word, `bad` players get the bad word, and exactly one `blank` player gets no word. Good players always outnumber bad ones by at least 2, so one wrong vote never ends the game, and the margin grows with the table. With `blank: false`, the bad count stays the same and the blank seat becomes one more good player, so the margin grows by 1. Both modes take 5 to 20 players. The count by players, with the blank player:
 
   | Players | good | bad | blank | margin |
@@ -91,7 +92,7 @@ Pass-and-play screens, portrait first, on one phone.
 ## 8. Data
 
 ```ts
-interface Options { blank: boolean }
+interface Options { blank: boolean; bad: number | null }
 type Role = "good" | "bad" | "blank";
 type Side = "good" | "bad" | "blank";
 
@@ -168,4 +169,6 @@ type View =
 10. A peek shows only the peeking seat its word, and blocks votes until it ends. (K25)
 11. In e2e, 20 players deal, peek and vote to the end on a phone, with main buttons on screen. (K26, K27)
 12. With `blank: false`, every count from 5 to 20 deals the K2 bad count and no blank card, no vote waits for a guess, and no result says the blank player survived. (K1, K2)
-13. In e2e, the no-blank mode is chosen on setup, deals no "ไม่มีคำ" card, plays to the end, and play again keeps the mode. (K1, K28, O11)
+13. Any chosen bad count deals that many bad cards when legal, and is clamped to keep good ahead otherwise; `null` deals the K2 count. (K1a)
+14. In e2e, the bad count is raised on setup, dealt as chosen, kept on play again, and can't pass the most. (K1a, O11)
+15. In e2e, the no-blank mode is chosen on setup, deals no "ไม่มีคำ" card, plays to the end, and play again keeps the mode. (K1, K28, O11)

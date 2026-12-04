@@ -17,6 +17,8 @@ Most players are good and share one word. A few are bad and get a word close in 
 
 The setup screen offers two modes (K1): with the blank player (default) or without. Without, the bad count is the same and the blank seat becomes one more good player, so there is no guess and no survivor line; the play screen says "ตานี้ไม่มีคนไม่รู้เรื่อง" (K28). Play again keeps the mode, and the next setup remembers it (O11).
 
+Setup also sets the number of bad players with − and +, starting at the K2 count and marking it as recommended. It goes up only while good players still outnumber bad ones (`maxBad`), and setup clamps a count left over from a bigger table. Picking the recommended count stores `null`, so it keeps following the table as the player count changes (K1a).
+
 ## Flow
 
 1. **Deal:** in any order, so seating can change between games. A handover screen lists everyone who hasn't looked yet. Whoever holds the phone taps their own name and confirms, picks one face-down card, reads their word, and taps to hide it before passing to anyone. A wrong name can go back before a card is picked (K5 to K7, K19).

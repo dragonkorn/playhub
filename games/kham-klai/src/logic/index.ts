@@ -7,12 +7,22 @@ export type { Guess, Move, Options, Role, Seat, Side, View, Word } from "./types
 /** Bad players by player count (K2). One blank player always, and good fills the rest, at least 2 ahead. */
 const BAD: Record<number, number> = { 5: 1, 6: 1, 7: 2, 8: 2, 9: 3, 10: 3, 11: 3, 12: 4, 13: 4, 14: 4, 15: 5, 16: 5, 17: 5, 18: 6, 19: 6, 20: 6 };
 
-/** The roles dealt for this many players, unshuffled (K2). With no blank player, that seat is good (K1). */
-export function rolesFor(count: number, blank = true): Role[] {
-  const bad = BAD[count] ?? Math.max(1, Math.floor((count - 1) / 3));
+/** K1a: the most bad players that still leaves good ahead, among the players who get a word. */
+export function maxBad(count: number, blank = true): number {
+  return Math.max(1, Math.floor((count - (blank ? 1 : 0) - 1) / 2));
+}
+
+/** The roles dealt for this many players, unshuffled (K2). With no blank player, that seat is good (K1).
+ * A chosen bad count is clamped to keep good ahead (K1a). */
+export function rolesFor(count: number, blank = true, chosen: number | null = null): Role[] {
+  const table = BAD[count] ?? Math.max(1, Math.floor((count - 1) / 3));
+  const bad = chosen === null ? table : Math.min(Math.max(1, chosen), maxBad(count, blank));
   const blanks: Role[] = blank ? ["blank"] : [];
   return [...Array<Role>(count - bad - blanks.length).fill("good"), ...Array<Role>(bad).fill("bad"), ...blanks];
 }
+
+/** The K2 count of bad players, which setup shows as recommended (K1a). */
+export const tableBad = (count: number): number => rolesFor(count).filter((r) => r === "bad").length;
 
 /** K3a: the pairs of the previous games, read from untrusted storage, keeping only valid ones. */
 function recentOf(previous: unknown): number[] {
@@ -139,12 +149,14 @@ function publicView(state: State): View {
 
 export const khamKlai: GameDefinition<State, Move, View, Options> = {
   meta,
-  defaultOptions: { blank: true },
+  defaultOptions: { blank: true, bad: null },
 
   parseOptions(raw) {
     if (typeof raw !== "object" || raw === null) return null;
-    const blank = (raw as { blank?: unknown }).blank ?? true;
-    return typeof blank === "boolean" ? { blank } : null;
+    const { blank = true, bad = null } = raw as { blank?: unknown; bad?: unknown };
+    if (typeof blank !== "boolean") return null;
+    if (bad !== null && !(Number.isInteger(bad) && (bad as number) >= 1)) return null;
+    return { blank, bad: bad as number | null };
   },
 
   parseMove(raw) {
@@ -180,7 +192,7 @@ export const khamKlai: GameDefinition<State, Move, View, Options> = {
     const fresh = Array.from({ length: PAIR_COUNT }, (_, i) => i).filter((i) => !recent.includes(i));
     const pair = fresh[Math.floor(random() * fresh.length)] as number;
     const goodWord = random() < 0.5 ? 0 : 1;
-    const cards = shuffle(rolesFor(players.length, options.blank), random);
+    const cards = shuffle(rolesFor(players.length, options.blank, options.bad ?? null), random);
     return { phase: "deal", order: [...players], pair, goodWord, cards, held: {}, current: null, dealt: [], out: [], guess: null, winner: null, survived: false, recent: [...recent, pair], starter: null, blank: options.blank, peeking: null };
   },
 

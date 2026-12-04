@@ -1,12 +1,12 @@
 import { runGameTestKit, seededRandom, type TestKitAdapter } from "@playhub/game-contract/testing";
 import { describe, expect, it } from "vitest";
-import { khamKlai, rolesFor } from "./index";
+import { khamKlai, maxBad, rolesFor } from "./index";
 import { MAX_GUESS, PAIR_COUNT } from "./meta";
 import type { Move, Options, Role, State, View } from "./types";
 
 const random = seededRandom(11);
 const seats = (count: number) => Array.from({ length: count }, (_, i) => `p${i}`);
-const start = (count = 5, seed = 3, options: Options = { blank: true }): State => khamKlai.setup({ players: seats(count), options, random: seededRandom(seed) });
+const start = (count = 5, seed = 3, options: Options = { blank: true, bad: null }): State => khamKlai.setup({ players: seats(count), options, random: seededRandom(seed) });
 
 function apply(state: State, player: string, move: Move): State {
   const result = khamKlai.applyMove(state, player, move, random);
@@ -46,10 +46,10 @@ const out = (state: State, player: string) => apply(state, state.order[0]!, { ty
 
 describe("setup", () => {
   it("has one option, blank, on by default (K1)", () => {
-    expect(khamKlai.defaultOptions).toEqual({ blank: true });
-    expect(khamKlai.parseOptions({})).toEqual({ blank: true });
-    expect(khamKlai.parseOptions({ blank: false })).toEqual({ blank: false });
-    expect(khamKlai.parseOptions({ blank: true, any: 1 })).toEqual({ blank: true });
+    expect(khamKlai.defaultOptions).toEqual({ blank: true, bad: null });
+    expect(khamKlai.parseOptions({})).toEqual({ blank: true, bad: null });
+    expect(khamKlai.parseOptions({ blank: false })).toEqual({ blank: false, bad: null });
+    expect(khamKlai.parseOptions({ blank: true, any: 1 })).toEqual({ blank: true, bad: null });
     expect(khamKlai.parseOptions({ blank: "no" })).toBeNull();
     expect(khamKlai.parseOptions(null)).toBeNull();
   });
@@ -77,12 +77,12 @@ describe("setup", () => {
   it("with no blank player, deals the same bad count and one more good (K1, K2)", () => {
     for (let count = 5; count <= 20; count++) {
       const withBlank = start(count).cards;
-      const cards = start(count, 3, { blank: false }).cards;
+      const cards = start(count, 3, { blank: false, bad: null }).cards;
       expect(cards).toHaveLength(count);
       expect(cards.filter((r) => r === "blank")).toHaveLength(0);
       expect(cards.filter((r) => r === "bad")).toHaveLength(withBlank.filter((r) => r === "bad").length);
       expect(cards.filter((r) => r === "good")).toHaveLength(withBlank.filter((r) => r === "good").length + 1);
-      expect(start(count, 3, { blank: false }).blank).toBe(false);
+      expect(start(count, 3, { blank: false, bad: null }).blank).toBe(false);
     }
   });
 
@@ -105,7 +105,7 @@ describe("no repeated pairs (K3a)", () => {
   function series(count: number, seed: number) {
     const rand = seededRandom(seed);
     const games: State[] = [];
-    for (let i = 0; i < count; i++) games.push(khamKlai.setup({ players: seats(5), options: { blank: true }, random: rand, previous: games.at(-1) }));
+    for (let i = 0; i < count; i++) games.push(khamKlai.setup({ players: seats(5), options: { blank: true, bad: null }, random: rand, previous: games.at(-1) }));
     return games;
   }
 
@@ -128,13 +128,13 @@ describe("no repeated pairs (K3a)", () => {
 
   it("treats a missing or malformed previous game as none", () => {
     for (const previous of [undefined, null, "x", { recent: "x" }, { recent: [1.5, -1, 400, "2"] }]) {
-      const state = khamKlai.setup({ players: seats(5), options: { blank: true }, random: seededRandom(2), previous });
+      const state = khamKlai.setup({ players: seats(5), options: { blank: true, bad: null }, random: seededRandom(2), previous });
       expect(state.recent).toEqual([state.pair]);
     }
   });
 
   it("keeps only valid pairs from a partly malformed history", () => {
-    const state = khamKlai.setup({ players: seats(5), options: { blank: true }, random: seededRandom(2), previous: { recent: [3, "x", 4] } });
+    const state = khamKlai.setup({ players: seats(5), options: { blank: true, bad: null }, random: seededRandom(2), previous: { recent: [3, "x", 4] } });
     expect(state.recent).toEqual([3, 4, state.pair]);
     expect([3, 4]).not.toContain(state.pair);
   });
@@ -405,7 +405,7 @@ describe("what the screen shows (K17)", () => {
 });
 
 const KIT: TestKitAdapter<State, Move, Options> = {
-  optionSets: [{ blank: true }, { blank: false }],
+  optionSets: [{ blank: true, bad: null }, { blank: false, bad: null }, { blank: true, bad: 99 }],
   playerCounts: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
   maxMoves: 300,
   randomMove(state, player, rand) {
@@ -449,7 +449,7 @@ describe("test kit (G4)", () => {
 });
 
 describe("no blank player (K1)", () => {
-  const plain = (roles: Role[] = ["good", "good", "good", "good", "bad"]) => dealAll({ ...start(roles.length, 3, { blank: false }), cards: roles });
+  const plain = (roles: Role[] = ["good", "good", "good", "good", "bad"]) => dealAll({ ...start(roles.length, 3, { blank: false, bad: null }), cards: roles });
 
   it("shows the mode on the play view (K28)", () => {
     const view = khamKlai.viewFor(plain(), "p0");
@@ -473,5 +473,40 @@ describe("no blank player (K1)", () => {
     for (const p of ["p0", "p1", "p2"]) state = out(state, p);
     expect(state.winner).toBe("bad");
     expect(state.survived).toBe(false);
+  });
+});
+
+describe("choosing the bad count (K1a)", () => {
+  const bads = (state: State) => state.cards.filter((r) => r === "bad").length;
+
+  it("parses bad as null, missing, or a whole number of at least 1", () => {
+    expect(khamKlai.parseOptions({ blank: true, bad: 3 })).toEqual({ blank: true, bad: 3 });
+    expect(khamKlai.parseOptions({ blank: true, bad: null })).toEqual({ blank: true, bad: null });
+    for (const bad of [0, -1, 1.5, "2"]) expect(khamKlai.parseOptions({ blank: true, bad })).toBeNull();
+  });
+
+  it("keeps good ahead of bad at the most bad players", () => {
+    expect([maxBad(5, true), maxBad(5, false), maxBad(6, true), maxBad(10, true), maxBad(20, true), maxBad(20, false)]).toEqual([1, 2, 2, 4, 9, 9]);
+    for (let count = 5; count <= 20; count++) {
+      for (const blank of [true, false]) {
+        const words = count - (blank ? 1 : 0);
+        expect(words - maxBad(count, blank)).toBeGreaterThan(maxBad(count, blank));
+      }
+    }
+  });
+
+  it("deals the chosen bad count, and good fills the rest", () => {
+    const state = start(10, 3, { blank: true, bad: 4 });
+    expect(bads(state)).toBe(4);
+    expect(state.cards.filter((r) => r === "good")).toHaveLength(5);
+    expect(state.cards.filter((r) => r === "blank")).toHaveLength(1);
+    expect(bads(start(5, 3, { blank: false, bad: 2 }))).toBe(2);
+  });
+
+  it("clamps a count too big for the table, and null follows the K2 table", () => {
+    expect(bads(start(5, 3, { blank: true, bad: 9 }))).toBe(1);
+    expect(bads(start(20, 3, { blank: true, bad: 99 }))).toBe(9);
+    expect(bads(start(10, 3, { blank: true, bad: null }))).toBe(3);
+    expect(rolesFor(10, true, 4).filter((r) => r === "bad")).toHaveLength(4);
   });
 });

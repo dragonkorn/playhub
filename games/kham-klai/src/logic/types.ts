@@ -3,6 +3,8 @@ import type { PlayerId } from "@playhub/game-contract";
 /** K1: whether the deal includes the blank player. */
 export interface Options {
   blank: boolean;
+  /** K1a: how many bad players, or null for the K2 table. */
+  bad: number | null;
 }
 export type Role = "good" | "bad" | "blank";
 export type Side = Role;

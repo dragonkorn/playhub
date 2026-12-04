@@ -983,7 +983,7 @@ async function khamKlaiSetupFits(page, label) {
   const size = page.viewportSize();
   for (const name of [/^มีคนไม่รู้เรื่อง/, /^ไม่มีคนไม่รู้เรื่อง/, "เริ่มเล่น"]) {
     const box = await page.getByRole("button", { name }).boundingBox();
-    check(box && box.y >= 0 && box.y + box.height <= size.height, `${label}: ${name} is on screen`);
+    check(box && box.y >= 0 && box.y + box.height <= size.height && box.height >= 56, `${label}: ${name} is on screen at full height`);
   }
 }
 
@@ -1035,7 +1035,36 @@ async function khamKlaiNoBlank() {
   await ipad.context().close();
 }
 
-const scenarios = { home, caching, feedback, fullGame, tenPlayers, elimination, languageAndScale, disconnect, fourInARow, fourInARowDraw, localPlay, baiRiang, salabRang, khamKlai, khamKlaiRounds, khamKlaiTwenty, khamKlaiNoBlank };
+/** K1a, O11: the bad count is chosen on setup, capped so good stays ahead, dealt as chosen and kept on play again. */
+async function khamKlaiBadCount() {
+  const page = await device("kham-klai-bad-count", 20, PHONE);
+  await page.goto(`${base}/local/kham-klai`);
+  const count = () => page.getByTestId("bad-count").innerText();
+  const more = page.getByRole("button", { name: "เพิ่มคนร้าย" });
+  check((await count()) === "1" && (await more.isDisabled()), "5 players with a blank player allow only 1 bad (K1a)");
+  for (let i = 5; i < 10; i++) await page.getByRole("button", { name: "เพิ่มผู้เล่น" }).click();
+  check((await count()) === "3", "10 players start at the recommended 3 bad (K1a)");
+  await more.click();
+  check((await count()) === "4" && (await more.isDisabled()), "10 players go up to 4 bad, so good stays ahead (K1a)");
+  await shot(page, "kham-klai-bad-count");
+  await khamKlaiSetupFits(page, "phone setup with the bad count");
+  const names = Array.from({ length: 10 }, (_, i) => `คน${String(i + 1).padStart(2, "0")}`);
+  for (const [i, name] of names.entries()) await page.locator("input").nth(i).fill(name);
+  await page.getByRole("button", { name: "เริ่มเล่น" }).click();
+  await khamKlaiDeal(page, names);
+  const roles = await khamKlaiRoles(page);
+  const tally = (r) => Object.values(roles).filter((x) => x === r).length;
+  check(tally("bad") === 4 && tally("good") === 5 && tally("blank") === 1, "10 players deal the chosen 4 bad, 5 good and 1 blank (K1a)");
+  for (const name of names.filter((n) => roles[n] === "bad")) await khamKlaiVote(page, name, "");
+  await khamKlaiResult(page, 10, "ฝ่ายคนดีชนะ", "คนไม่รู้เรื่องรอดจนจบ ชนะด้วย");
+  await page.getByRole("button", { name: "เล่นอีกครั้ง" }).click();
+  await khamKlaiDeal(page, [...names].reverse());
+  const again = await khamKlaiRoles(page);
+  check(Object.values(again).filter((x) => x === "bad").length === 4, "play again keeps the chosen bad count (O11)");
+  await page.context().close();
+}
+
+const scenarios = { home, caching, feedback, fullGame, tenPlayers, elimination, languageAndScale, disconnect, fourInARow, fourInARowDraw, localPlay, baiRiang, salabRang, khamKlai, khamKlaiRounds, khamKlaiTwenty, khamKlaiNoBlank, khamKlaiBadCount };
 for (const [name, run] of Object.entries(scenarios)) {
   if (!only || only === name) await run();
 }

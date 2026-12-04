@@ -120,8 +120,8 @@ export function LocalPage({ gameId }: { gameId: string }) {
           </div>
         )}
         {OptionsPanel && <OptionsPanel options={options} editable change={setOptions} playerCount={names.length} />}
-        {/* O2: names scroll, so Start stays on screen, with less room when the game shows options (O11). */}
-        <div className={`-mx-1 grid gap-x-4 gap-y-3 overflow-y-auto px-1 tall:grid-cols-1 ${OptionsPanel ? "max-h-[200px] tall:max-h-[290px]" : "max-h-[360px] tall:max-h-[400px]"} ${names.length > 4 ? "grid-cols-2" : "grid-cols-1"}`}>
+        {/* O2, O11: names take the room left and scroll, so Start stays on screen whatever the game's options need. */}
+        <div className={`-mx-1 grid min-h-[120px] max-h-[360px] shrink gap-x-4 gap-y-3 overflow-y-auto px-1 tall:max-h-[400px] tall:grid-cols-1 ${names.length > 4 ? "grid-cols-2" : "grid-cols-1"}`}>
           {names.map((name, i) => (
             <Field key={i} label={t("local.player", { number: i + 1 })}>
               <TextInput value={name} onChange={(e) => setNames(names.map((n, j) => (j === i ? clampName(e.target.value) : n)))} />
@@ -129,7 +129,7 @@ export function LocalPage({ gameId }: { gameId: string }) {
           ))}
         </div>
         {error && <p className="text-center text-lg text-hit">{t(`error.${error}`, { ns: gameId, defaultValue: t(`error.${error}`) })}</p>}
-        <Button onClick={start}>{t("local.start")}</Button>
+        <Button onClick={start} className="flex-none">{t("local.start")}</Button>
       </FormLayout>
     );
   }

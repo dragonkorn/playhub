@@ -133,27 +133,27 @@ describe("local options (O11)", () => {
   const names = ["มีนา", "Arm", "ต้น", "Bee", "ปอ"];
 
   it("starts with the chosen options, shows them in the snapshot, and keeps them on play again", () => {
-    const first = startLocal(kham, "kham-klai", names, random, 0, undefined, { blank: false });
-    expect(first.options).toEqual({ blank: false });
+    const first = startLocal(kham, "kham-klai", names, random, 0, undefined, { blank: false, bad: null });
+    expect(first.options).toEqual({ blank: false, bad: null });
     expect((first.state as { cards: string[] }).cards).not.toContain("blank");
-    expect(snapshotOf(kham, first).options).toEqual({ blank: false });
+    expect(snapshotOf(kham, first).options).toEqual({ blank: false, bad: null });
     const again = playAgainLocal(kham, first, random);
-    expect(again.options).toEqual({ blank: false });
+    expect(again.options).toEqual({ blank: false, bad: null });
     expect((again.state as { cards: string[] }).cards).not.toContain("blank");
   });
 
   it("falls back to the game's defaults when no options are given", () => {
-    expect(startLocal(kham, "kham-klai", names, random).options).toEqual({ blank: true });
+    expect(startLocal(kham, "kham-klai", names, random).options).toEqual({ blank: true, bad: null });
   });
 
   it("reads remembered options through parseOptions, falling back to the defaults", () => {
-    expect(localOptions(kham, { blank: false })).toEqual({ blank: false });
-    expect(localOptions(kham, { blank: "x" })).toEqual({ blank: true });
-    expect(localOptions(kham, null)).toEqual({ blank: true });
+    expect(localOptions(kham, { blank: false })).toEqual({ blank: false, bad: null });
+    expect(localOptions(kham, { blank: "x" })).toEqual({ blank: true, bad: null });
+    expect(localOptions(kham, null)).toEqual({ blank: true, bad: null });
   });
 
   it("plays again with the defaults for a game saved before options were kept", () => {
     const { options: _, ...old } = startLocal(kham, "kham-klai", names, random);
-    expect(playAgainLocal(kham, old as never, random).options).toEqual({ blank: true });
+    expect(playAgainLocal(kham, old as never, random).options).toEqual({ blank: true, bad: null });
   });
 });
