@@ -444,7 +444,8 @@ describe("test kit (G4)", () => {
     for (let seed = 1; seed <= 20; seed++) {
       runGameTestKit(khamKlai, KIT, seed);
     }
-  });
+    // 20 seeds × 16 player counts × 2 modes: slower CI runners need more than the 5 s default.
+  }, 30_000);
 });
 
 describe("no blank player (K1)", () => {
